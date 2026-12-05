@@ -1,11 +1,17 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "shaperush",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "404-page"
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "shaperush-scores", "database_id": "7df589a5-48ea-46b4-a394-758f1e657eb0" }
+  ],
   "routes": [
     { "pattern": "shaperush.me", "custom_domain": true },
     { "pattern": "www.shaperush.me", "custom_domain": true }
