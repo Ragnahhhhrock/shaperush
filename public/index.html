@@ -1,52 +1,75 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Shape Rush</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Patrick+Hand&display=swap" rel="stylesheet">
+<title>Shape Rush: draw the shape before it lands</title>
+<meta name="description" content="Shape Rush is a free mobile browser game. Shape cards fall toward the line and you draw each one before it lands. No download needed.">
+<link rel="canonical" href="https://shaperush.me/">
+<meta name="theme-color" content="#0b0618">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Shape Rush">
+<meta property="og:title" content="Shape Rush: draw the shape before it lands">
+<meta property="og:description" content="Shape cards fall toward the line. Draw each one before it lands. Free in your phone's browser.">
+<meta property="og:url" content="https://shaperush.me/">
+<meta property="og:image" content="https://shaperush.me/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shape Rush title over neon shape cards falling toward a magenta line">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shape Rush: draw the shape before it lands">
+<meta name="twitter:description" content="Shape cards fall toward the line. Draw each one before it lands. Free in your phone's browser.">
+<meta name="twitter:image" content="https://shaperush.me/og-image.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/fonts/audiowide-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://shaperush.me/#site","name":"Shape Rush","url":"https://shaperush.me/"},{"@type":"VideoGame","name":"Shape Rush","url":"https://shaperush.me/","description":"A free mobile browser game where you draw shapes before their cards land.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","genre":"Arcade","inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://shaperush.me/og-image.png"}]}</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f6f8fc,#121830);--grid:light-dark(#dde4f3,#1f2848);--ink:light-dark(#141a2e,#eef1fa);--card:light-dark(#ffffff,#1d2546);--soft:light-dark(#5a6382,#9aa4c6);--red:#ff4b3e;--blue:#2f5bff;--sun:#ffc531;--ok:#12b27a}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@font-face{font-family:"Audiowide";font-display:swap;src:url(/fonts/audiowide-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:500;font-display:swap;src:url(/fonts/rajdhani-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:700;font-display:swap;src:url(/fonts/rajdhani-latin-700-normal.woff2) format("woff2")}
+
+:root{color-scheme:dark;--bg:#0b0618;--grid:#2a1a55;--ink:#f4f0ff;--card:#150c2e;--soft:#a79bd1;--red:#ff3ea5;--blue:#2ef2ff;--sun:#c6ff3d;--ok:#7dffb2}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px;color:var(--ink);font:18px/1.4 "Patrick Hand",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
 #cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));pointer-events:none;font-size:18px}
-.hud b{font:400 22px "Bungee",sans-serif;font-variant-numeric:tabular-nums}
+.hud b{font:400 22px "Audiowide",sans-serif;font-variant-numeric:tabular-nums}
 .hud .lives{letter-spacing:2px;color:var(--red);font-size:22px}
 .hud .sp{flex:1}
-.hud .combo{color:var(--blue)}
-.pbtn{pointer-events:auto;width:44px;height:44px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:400 16px "Bungee",sans-serif;cursor:pointer}
+.hud .combo{color:var(--sun)}
+.pbtn{pointer-events:auto;width:44px;height:44px;border-radius:10px;border:2px solid var(--blue);background:var(--card);color:var(--ink);font:400 16px "Audiowide",sans-serif;cursor:pointer}
 .ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(2px)}
 .ov[hidden]{display:none}
-.panel{width:min(400px,100%);background:var(--card);border:3px solid var(--ink);border-radius:22px;box-shadow:8px 8px 0 var(--ink);padding:26px 24px 24px;text-align:center}
-.panel h1{font:400 clamp(34px,10vw,48px)/1.05 "Bungee",sans-serif;margin:0 0 6px;color:var(--ink)}
-.panel h1 span{display:block;font-size:.45em;color:var(--soft);margin-top:6px;font-family:"Patrick Hand",sans-serif}
+.panel{width:min(400px,100%);background:var(--card);border:2px solid var(--blue);border-radius:14px;box-shadow:6px 6px 0 var(--red);padding:26px 24px 24px;text-align:center}
+.panel h1{font:400 clamp(34px,10vw,48px)/1.05 "Audiowide",sans-serif;margin:0 0 6px;color:var(--ink)}
+.panel h1 span{display:block;font-size:.45em;color:var(--soft);margin-top:6px;font-family:"Rajdhani",sans-serif}
 .panel ol{text-align:left;margin:14px 0 18px;padding-left:22px}
 .panel li{margin:4px 0}
-.go{width:100%;min-height:58px;border:3px solid var(--ink);border-radius:16px;background:var(--red);color:#fff;font:400 22px "Bungee",sans-serif;cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
-.go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.go{width:100%;min-height:58px;border:2px solid var(--ink);border-radius:10px;background:var(--red);color:#0b0618;font:400 22px "Audiowide",sans-serif;cursor:pointer;box-shadow:4px 4px 0 var(--blue)}
+.go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--blue)}
 .go:focus-visible,.pbtn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
 .stats div{border:2px solid var(--grid);border-radius:12px;padding:8px 4px}
-.stats b{display:block;font:400 22px "Bungee",sans-serif}
+.stats b{display:block;font:400 22px "Audiowide",sans-serif}
 .stats small{color:var(--soft);font-size:14px}
 .best{color:var(--soft);margin:10px 0 0;font-size:16px}
+.badge{margin:14px 0 0;font-size:15px;color:var(--soft)}.badge a{color:var(--blue);text-decoration:none;border-bottom:1px solid var(--grid)}.badge a:hover{border-color:var(--blue)}
 .toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:6px 14px;border-radius:999px;font-size:17px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
 </style>
-<canvas id="cv"></canvas>
+<noscript><p style="padding:24px">Shape Rush needs JavaScript. Turn it on to play.</p></noscript>
+<img src="https://sea.marcusholmes.me/p/ppvufxdc.gif" referrerpolicy="no-referrer-when-downgrade" width="1" height="1" alt="" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+<canvas id="cv" role="img" aria-label="Shape Rush game board. Draw the falling shapes with your finger."></canvas>
 <div class="hud"><span class="lives" id="lives">♥♥♥</span><span>Lvl <b id="lvl">1</b></span><span class="sp"></span><span class="combo" id="combo"></span><b id="score">0</b><button class="pbtn" id="pause" aria-label="Pause">II</button></div>
 <div class="toast" id="toast"></div>
 
 <div class="ov" id="menu"><div class="panel">
 <h1>Shape Rush<span>Draw it before it lands</span></h1>
-<ol><li>Shape cards slide down toward the dashed line.</li><li>Draw the shape anywhere on the screen. The lowest matching card clears.</li><li>If a card crosses the line, you lose a heart. Lose 3 and it's game over.</li></ol>
+<ol><li>Shape cards slide down the lanes toward the hit line.</li><li>Draw the shape anywhere on the screen. The lowest matching card clears.</li><li>If a card crosses the line, you lose a heart. Lose 3 and it's game over.</li></ol>
 <button class="go" id="play">Play</button>
 <p class="best" id="bestM"></p>
+<p class="badge"><a href="https://30products30days.com" rel="noopener">Part of 30 Products 30 Days</a> · <a href="/privacy">Privacy</a></p>
 </div></div>
 
 <div class="ov" id="over" hidden><div class="panel">
@@ -185,23 +208,23 @@ function update(dt){const{ch,hitY}=geo();
 function shapePath(k,x,y,s){ctx.beginPath();for(const st of SHAPES[k].s){st.forEach((p,i)=>{const px=x+p[0]/100*s,py=y+p[1]/100*s;i?ctx.lineTo(px,py):ctx.moveTo(px,py)})}}
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
 function drawCard(c){const{cw,ch,hitY}=geo();const x=laneX(c.lane),y=c.y,d=Math.max(0,Math.min(1,(y+ch-(hitY-ch*1.6))/(ch*1.6)));
-  ctx.fillStyle=col.ink;rr(x+4,y+5,cw,ch,14);ctx.fill();
-  ctx.fillStyle=col.card;rr(x,y,cw,ch,14);ctx.fill();
-  ctx.lineWidth=2.5;ctx.strokeStyle=d>0&&st==='play'?col.red:col.ink;ctx.stroke();
-  ctx.fillStyle=col[SHAPES[c.k].c];ctx.save();rr(x,y,cw,ch,14);ctx.clip();ctx.fillRect(x,y,cw,10);ctx.restore();
-  const s=cw*.62;ctx.lineWidth=Math.max(3,cw*.045);ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=col.ink;shapePath(c.k,x+(cw-s)/2,y+ch*.16,s);ctx.stroke();
-  ctx.fillStyle=col.soft;ctx.font=`${Math.round(cw*.15)}px "Patrick Hand",sans-serif`;ctx.textAlign='center';ctx.fillText(SHAPES[c.k].name,x+cw/2,y+ch-ch*.08)}
+    ctx.fillStyle=col.card;rr(x,y,cw,ch,6);ctx.fill();
+  ctx.lineWidth=2.5;ctx.strokeStyle=col[SHAPES[c.k].c];ctx.shadowColor=col[SHAPES[c.k].c];ctx.shadowBlur=d>0&&st==='play'?18:8;ctx.stroke();ctx.shadowBlur=0;
+  ctx.fillStyle=col[SHAPES[c.k].c];ctx.save();rr(x,y,cw,ch,6);ctx.clip();ctx.fillRect(x,y,cw,6);ctx.restore();
+  const s=cw*.62;ctx.lineWidth=Math.max(3,cw*.045);ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=col[SHAPES[c.k].c];shapePath(c.k,x+(cw-s)/2,y+ch*.16,s);ctx.stroke();
+  ctx.fillStyle=col.soft;ctx.font=`${Math.round(cw*.15)}px "Rajdhani",sans-serif`;ctx.textAlign='center';ctx.fillText(SHAPES[c.k].name,x+cw/2,y+ch-ch*.08)}
 function strokeInk(strokes,c,w,dx=0){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap=ctx.lineJoin='round';for(const s of strokes){ctx.beginPath();s.forEach((p,i)=>i?ctx.lineTo(p.x+dx,p.y):ctx.moveTo(p.x+dx,p.y));ctx.stroke()}}
-function render(){ctx.clearRect(0,0,W,H);const{hitY}=geo();
-  if(st!=='menu'){ctx.fillStyle=col.red;ctx.globalAlpha=.08;ctx.fillRect(0,hitY,W,H-hitY);ctx.globalAlpha=1;
-    ctx.setLineDash([12,10]);ctx.strokeStyle=col.red;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,hitY);ctx.lineTo(W,hitY);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=col.red;ctx.font='16px "Patrick Hand",sans-serif';ctx.textAlign='left';ctx.fillText('draw before cards reach this line',12,hitY+20)}
+function render(){ctx.clearRect(0,0,W,H);const{hitY,cw,gap}=geo();
+  ctx.strokeStyle=col.grid;ctx.lineWidth=2;for(const sgn of[-1,1]){const lx=W/2+sgn*(cw/2+gap/2+cw/2*0)+sgn*0;ctx.beginPath();ctx.moveTo(W/2+sgn*(cw*.5+gap*.5),0);ctx.lineTo(W/2+sgn*(cw*.5+gap*.5),H);ctx.stroke()}
+  if(st!=='menu'){ctx.fillStyle=col.red;ctx.globalAlpha=.1;ctx.fillRect(0,hitY,W,H-hitY);ctx.globalAlpha=1;
+    ctx.strokeStyle=col.red;ctx.lineWidth=4;ctx.shadowColor=col.red;ctx.shadowBlur=14;ctx.beginPath();ctx.moveTo(0,hitY);ctx.lineTo(W,hitY);ctx.stroke();ctx.shadowBlur=0;
+    ctx.fillStyle=col.red;ctx.font='16px "Rajdhani",sans-serif';ctx.textAlign='left';ctx.fillText('draw before cards reach the line',12,hitY+20)}
   for(const c of cards)drawCard(c);
   for(const f of fx){ctx.globalAlpha=Math.max(0,Math.min(1,f.life/.4));
     if(f.t==='p'){ctx.fillStyle=f.c;ctx.fillRect(f.x-3,f.y-3,6,6)}
-    else if(f.t==='txt'){ctx.fillStyle=f.c;ctx.font='22px "Bungee",sans-serif';ctx.textAlign='center';ctx.fillText(f.s,f.x,f.y)}
+    else if(f.t==='txt'){ctx.fillStyle=f.c;ctx.font='22px "Audiowide",sans-serif';ctx.textAlign='center';ctx.fillText(f.s,f.x,f.y)}
     else if(f.t==='ink')strokeInk(f.s,f.c,7,f.shake?Math.sin(f.life*60)*6:0)}
-  ctx.globalAlpha=1;strokeInk(ink,col.ink,7)}
+  ctx.globalAlpha=1;strokeInk(ink,col.blue,7)}
 requestAnimationFrame(frame);
 
 /* ---------- buttons ---------- */

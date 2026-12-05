@@ -1,0 +1,13 @@
+@font-face{font-family:"Audiowide";font-display:swap;src:url(/fonts/audiowide-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:500;font-display:swap;src:url(/fonts/rajdhani-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:700;font-display:swap;src:url(/fonts/rajdhani-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#0b0618;--card:#150c2e;--grid:#2a1a55;--ink:#f4f0ff;--soft:#a79bd1;--mag:#ff3ea5;--cyan:#2ef2ff;--lime:#c6ff3d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 19px/1.6 "Rajdhani",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:40px 20px 24px}
+h1{font:400 clamp(32px,9vw,44px)/1.1 "Audiowide",sans-serif;margin:0 0 16px}
+h2{font:400 22px/1.2 "Audiowide",sans-serif;margin:32px 0 8px;color:var(--cyan)}
+a{color:var(--cyan)}
+.btn{display:inline-block;margin-top:12px;padding:12px 22px;border:2px solid var(--ink);border-radius:10px;background:var(--mag);color:#0b0618;font:400 20px "Audiowide",sans-serif;text-decoration:none;box-shadow:4px 4px 0 var(--cyan)}
+footer{max-width:640px;margin:0 auto;padding:16px 20px 40px;color:var(--soft);font-size:16px;border-top:1px solid var(--grid)}
+footer a{color:var(--cyan)}
