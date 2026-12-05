@@ -55,6 +55,8 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 .stats small{color:var(--soft);font-size:14px}
 .best{color:var(--soft);margin:10px 0 0;font-size:16px}
 .badge{margin:14px 0 0;font-size:15px;color:var(--soft)}.badge .bimg{border:0;display:inline-block;margin-bottom:6px}.badge img{display:block;max-width:100%;height:auto}.badge a{color:var(--blue);text-decoration:none;border-bottom:1px solid var(--grid)}.badge a:hover{border-color:var(--blue)}
+.coffee{display:block;margin-top:12px;min-height:48px;line-height:44px;border:2px solid var(--sun);border-radius:10px;color:var(--sun);font:400 18px "Audiowide",sans-serif;text-decoration:none;text-align:center}
+.coffee:hover,.coffee:focus-visible{background:var(--sun);color:#0b0618;outline:none}
 .go.alt{background:transparent;color:var(--ink);border-color:var(--blue);box-shadow:none;margin-top:12px;min-height:48px;font-size:18px}
 .go.sm{min-height:48px;font-size:18px;margin-top:10px}
 #nm{width:100%;min-height:48px;border:2px solid var(--blue);border-radius:10px;background:var(--bg);color:var(--ink);font:500 20px "Rajdhani",sans-serif;padding:0 14px;text-align:center}
@@ -80,6 +82,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <ol><li>Shape cards slide down the lanes toward the hit line.</li><li>Draw the shape anywhere on the screen. The lowest matching card clears.</li><li>If a card crosses the line, you lose a heart. Lose 3 and it's game over.</li></ol>
 <button class="go" id="play">Play</button>
 <button class="go alt" id="hsbtn">High scores</button>
+<a class="coffee" href="https://buy.stripe.com/cNi28j0LL2pL6p2gTaaAw0i" rel="noopener" target="_blank">Buy me a coffee · $5</a>
 <p class="best" id="bestM"></p>
 <p class="badge"><a class="bimg" href="https://30products30days.com" rel="noopener"><img src="/badge.svg" width="260" height="44" alt="Part of 30 Products 30 Days"></a><br><a href="/privacy">Privacy</a></p>
 </div></div>
@@ -90,6 +93,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <div id="sub" hidden><input id="nm" maxlength="12" placeholder="Your name" autocomplete="nickname" aria-label="Your name"><button class="go sm" id="subbtn">Submit score</button><p class="best" id="subm" role="status"></p></div>
 <button class="go" id="again">Play again</button>
 <button class="go alt" id="hsbtn2">High scores</button>
+<a class="coffee" href="https://buy.stripe.com/cNi28j0LL2pL6p2gTaaAw0i" rel="noopener" target="_blank">Buy me a coffee · $5</a>
 <p class="best" id="bestO"></p>
 </div></div>
 
@@ -270,6 +274,7 @@ $('subbtn').onclick=async()=>{const name=$('nm').value.trim();if(!name){$('subm'
   catch(e){$('subm').textContent="Couldn't reach the scoreboard. Try again.";$('subbtn').disabled=false}};
 
 /* ---------- buttons ---------- */
+if(/[?&]thanks=coffee/.test(location.search)){toast('Thanks for the coffee!');history.replaceState(null,'','/')}
 $('bestM').textContent=best?`Best: ${best}`:'Tip: draw big and in one go';
 $('play').onclick=start;$('again').onclick=start;
 const pause=()=>{if(st!=='play')return;st='pause';$('paused').hidden=false};
