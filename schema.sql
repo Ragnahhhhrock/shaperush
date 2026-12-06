@@ -1,4 +1,9 @@
 CREATE TABLE IF NOT EXISTS scores (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, score INTEGER NOT NULL, level INTEGER NOT NULL, cleared INTEGER NOT NULL, created INTEGER NOT NULL, ip TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_scores_score ON scores(score DESC, created ASC);
-CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, started INTEGER NOT NULL, ip TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, started INTEGER NOT NULL, ip TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, mode TEXT NOT NULL DEFAULT 'endless', day TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS idx_sessions_ip ON sessions(ip, started);
+CREATE TABLE IF NOT EXISTS daily_scores (day TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, level INTEGER NOT NULL, cleared INTEGER NOT NULL, created INTEGER NOT NULL, ip TEXT NOT NULL, PRIMARY KEY (day, name));
+CREATE INDEX IF NOT EXISTS idx_daily_score ON daily_scores(day, score DESC, created ASC);
+CREATE TABLE IF NOT EXISTS group_scores (grp TEXT NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, level INTEGER NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (grp, day, name));
+CREATE INDEX IF NOT EXISTS idx_group_score ON group_scores(grp, day, score DESC);
+-- Existing databases: the Worker adds sessions.mode and sessions.day automatically on first request (ensureSchema).
