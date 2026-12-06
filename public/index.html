@@ -18,6 +18,8 @@
 <meta name="twitter:image" content="https://shaperush.me/og-image.png">
 <link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-T8PVZ1PTXB"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-T8PVZ1PTXB');</script>
 <link rel="preload" href="/fonts/audiowide-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://shaperush.me/#site","name":"Shape Rush","url":"https://shaperush.me/"},{"@type":"VideoGame","name":"Shape Rush","url":"https://shaperush.me/","description":"A free mobile browser game where you draw shapes before their cards land.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","genre":"Arcade","inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://shaperush.me/og-image.png"}]}</script>
 <style>
@@ -104,6 +106,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <script>
 {
 const $=id=>document.getElementById(id);
+const ev=(n,p)=>{try{window.gtag&&gtag('event',n,p||{})}catch(e){}};
 const cv=$('cv'),ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1,col={};
 
@@ -178,13 +181,13 @@ function start(){score=0;combo=0;lives=3;t=0;nextSpawn=.6;cleared=0;accSum=0;lev
   $('menu').hidden=$('over').hidden=$('paused').hidden=true;
   if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}else if(ac.state==='suspended')ac.resume();
   token=null;fetch('/api/start',{method:'POST'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.token)token=j.token}).catch(()=>{});
-  hud()}
+  hud();ev('game_start',{best_score:best})}
 function hud(){$('score').textContent=score;$('lvl').textContent=level;$('lives').textContent='♥'.repeat(lives)+'♡'.repeat(3-lives);$('combo').textContent=combo>1?`x${combo}`:''}
 function gameOver(){st='over';const avg=cleared?Math.round(accSum/cleared):0;
   if(score>best){best=score;try{localStorage.setItem('shaperush-best',best)}catch(e){}}
   $('fs').textContent=score;$('fc').textContent=cleared;$('fa').textContent=avg+'%';
   $('bestO').textContent=score>=best&&score>0?'New best score!':`Best: ${best}`;$('over').hidden=false;beep(160,.4,'sawtooth',.1);
-  lastRun={score,level,cleared};$('subm').textContent='';$('subbtn').disabled=false;$('sub').hidden=!(score>0&&token);
+  lastRun={score,level,cleared};ev('game_over',{score,level,cleared,avg_accuracy:avg,new_best:score>0&&score>=best?1:0});$('subm').textContent='';$('subbtn').disabled=false;$('sub').hidden=!(score>0&&token);
   try{$('nm').value=localStorage.getItem('shaperush-name')||''}catch(e){}}
 let toastT=0;function toast(s){const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1100)}
 
@@ -220,10 +223,10 @@ function update(dt){const{ch,hitY}=geo();
   if(st==='play'){t+=dt;level=1+Math.floor(t/20);nextSpawn-=dt;if(nextSpawn<=0){nextSpawn=spawn()?spawnGap():.2}
     const sp=(hitY+ch)/fallTime();
     for(const c of cards){if(c.dead)continue;c.y+=sp*dt;
-      if(c.y+ch>=hitY){c.dead=2;lives--;combo=0;buzz(120);beep(110,.25,'sawtooth',.1);
+      if(c.y+ch>=hitY){c.dead=2;lives--;combo=0;ev('shape_missed',{shape:c.k,level,lives_left:lives});buzz(120);beep(110,.25,'sawtooth',.1);
         const x=laneX(c.lane)+geo().cw/2;for(let i=0;i<12;i++){const a=-Math.random()*3.14,v=60+Math.random()*160;fx.push({t:'p',x,y:hitY,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:col.red,life:.5})}
         hud();if(lives<=0){gameOver();break}}}
-    if($('lvl').textContent!=String(level))hud()}
+    if($('lvl').textContent!=String(level)){hud();ev('level_up',{level})}}
   else if(st==='menu'){t+=dt;nextSpawn-=dt;if(nextSpawn<=0)nextSpawn=spawn(true)?1.4:.3;for(const c of cards)c.y+=H*.09*dt;cards=cards.filter(c=>c.y<H)}
   cards=cards.filter(c=>!c.dead);
   for(const f of fx){f.life-=dt;if(f.t==='p'){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=400*dt}if(f.t==='txt')f.y-=40*dt}
@@ -262,7 +265,7 @@ async function openScores(meName,meScore,preset){$('hs').hidden=false;$('hsm').t
   if(preset){renderScores(preset,meName,meScore);return}
   try{const r=await fetch('/api/scores');if(!r.ok)throw 0;const j=await r.json();renderScores(j.scores,null,null);$('hsm').textContent=''}
   catch(e){$('hsb').textContent='';$('hsm').textContent="Couldn't load scores. Try again."}}
-$('hsbtn').onclick=()=>openScores();$('hsbtn2').onclick=()=>openScores();$('hsx').onclick=()=>{$('hs').hidden=true};
+$('hsbtn').onclick=()=>{ev('high_scores_view',{from:'menu'});openScores()};$('hsbtn2').onclick=()=>{ev('high_scores_view',{from:'game_over'});openScores()};$('hsx').onclick=()=>{$('hs').hidden=true};
 $('subbtn').onclick=async()=>{const name=$('nm').value.trim();if(!name){$('subm').textContent='Enter a name first.';$('nm').focus();return}
   if(!token||!lastRun){$('subm').textContent="Couldn't submit this game.";return}
   $('subbtn').disabled=true;$('subm').textContent='Submitting…';
@@ -270,15 +273,17 @@ $('subbtn').onclick=async()=>{const name=$('nm').value.trim();if(!name){$('subm'
     const j=await r.json();
     if(!r.ok){$('subm').textContent=j.error||"Couldn't submit this score.";$('subbtn').disabled=r.status===409||r.status===422;return}
     try{localStorage.setItem('shaperush-name',j.name)}catch(e){}
-    token=null;$('sub').hidden=true;openScores(j.name,lastRun.score,j.scores)}
+    ev('post_score',{score:lastRun.score,level:lastRun.level,cleared:lastRun.cleared});token=null;$('sub').hidden=true;openScores(j.name,lastRun.score,j.scores)}
   catch(e){$('subm').textContent="Couldn't reach the scoreboard. Try again.";$('subbtn').disabled=false}};
 
 /* ---------- buttons ---------- */
-if(/[?&]thanks=coffee/.test(location.search)){toast('Thanks for the coffee!');history.replaceState(null,'','/')}
+if(/[?&]thanks=coffee/.test(location.search)){ev('coffee_return');toast('Thanks for the coffee!');history.replaceState(null,'','/')}
 $('bestM').textContent=best?`Best: ${best}`:'Tip: draw big and in one go';
+document.querySelectorAll('.coffee').forEach(a=>a.addEventListener('click',()=>ev('coffee_click',{placement:a.closest('#over')?'game_over':'menu',value:5,currency:'USD'})));
+document.querySelectorAll('.badge a.bimg').forEach(a=>a.addEventListener('click',()=>ev('badge_click')));
 $('play').onclick=start;$('again').onclick=start;
-const pause=()=>{if(st!=='play')return;st='pause';$('paused').hidden=false};
-$('pause').onclick=pause;$('resume').onclick=()=>{st='play';$('paused').hidden=true;last=performance.now()};
+const pause=()=>{if(st!=='play')return;st='pause';$('paused').hidden=false;ev('game_pause',{level,score})};
+$('pause').onclick=pause;$('resume').onclick=()=>{st='play';$('paused').hidden=true;last=performance.now();ev('game_resume',{level})};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 }
 </script>
