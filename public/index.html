@@ -47,6 +47,9 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 .dock .pbtn{touch-action:manipulation;font-size:20px;line-height:1}
 .ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px 16px 72px;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(2px);overflow:auto}
 .ov[hidden]{display:none}
+.gameover{position:fixed;inset:0;display:grid;place-items:center;text-align:center;font-weight:900;font-size:clamp(40px,14vw,96px);line-height:1;letter-spacing:.06em;color:var(--red);text-shadow:0 0 18px var(--red),0 0 42px var(--red);background:color-mix(in srgb,var(--bg) 45%,transparent);pointer-events:none;opacity:0;transform:scale(1.25)}
+.gameover[hidden]{display:none}
+.gameover.show{opacity:1;transform:scale(1);transition:opacity .35s ease-out,transform .45s cubic-bezier(.2,1.4,.4,1)}
 .panel{width:min(400px,100%);max-height:calc(100dvh - 88px);overflow:auto;background:var(--card);border:2px solid var(--blue);border-radius:14px;box-shadow:6px 6px 0 var(--red);padding:22px 20px 20px;text-align:center}
 .panel h1{font:400 clamp(32px,9vw,46px)/1.05 "Audiowide",sans-serif;margin:0 0 6px;color:var(--ink)}
 .panel h1 span{display:block;font-size:.45em;color:var(--soft);margin-top:6px;font-family:"Rajdhani",sans-serif}
@@ -128,6 +131,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <p class="badge"><a class="bimg" href="https://30products30days.com" rel="noopener"><img src="/badge.svg" width="260" height="44" alt="Part of 30 Products 30 Days"></a><br><a href="/privacy">Privacy</a></p>
 </div></div>
 
+<div class="gameover" id="gameOver" hidden aria-live="assertive"></div>
 <div class="ov" id="over" hidden><div class="panel">
 <h1 id="ovT">Game over</h1>
 <p class="note gold" id="newbest" hidden></p>

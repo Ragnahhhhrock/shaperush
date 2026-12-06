@@ -388,7 +388,7 @@ function makeGen(seed, zen, feat, tuned) {
 const fallTime = (lv, zen, tuned) => (zen ? 7 : tuned ? T_FALL[Math.min(lv - 1, T_FALL.length - 1)] : Math.max(2.9, Math.max(6, 12 - lv) * 60 / bpmFor(lv, false)));
 
 /* ---------- state ---------- */
-let st = 'menu', cards = [], fx = [], ink = [], drawing = null, finTimer = 0;
+let st = 'menu', cards = [], fx = [], ink = [], drawing = null, finTimer = 0, overTimer = 0, overReady = false;
 let run = null, lastMode = { id: 'endless' }, lastRun = null, token = null, sparkAcc = 0;
 let shake = 0, beatPulse = 0, flashA = 0, flashC = '#fff', comboPulse = 0;
 let t0menu = 0, menuNext = 0;
@@ -418,6 +418,7 @@ function start(id, opts) {
     shields: 0, slowT: 0, x2T: 0, ref, passed: false, powers: 0, streakBonus: bonus || 0, ended: false, trailT: 0,
   };
   cards = []; fx = []; ink = []; st = 'play'; shake = 0; flashA = 0; sparkAcc = 0;
+  clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true;
   for (const o of ['menu', 'over', 'paused', 'hs', 'goals', 'style']) $(o).hidden = true;
   $('hud').hidden = false; resize();
   token = null;
@@ -455,9 +456,12 @@ function endRun(reason) {
   $('again').textContent = r.m.id === 'daily' ? 'Try again' : 'Play again';
   const showInst = deferredInstall && r.score >= 500 && !isStandalone();
   $('instBtn2').hidden = !showInst;
-  $('over').hidden = false; $('hud').hidden = true; sfxMiss();
+  $('hud').hidden = true; sfxMiss(); overReady = false;
+  const go = $('gameOver'), delay = reason === 'quit' ? 0 : 2000;
+  const reveal = () => { go.hidden = true; go.classList.remove('show'); $('over').hidden = false; overReady = true; setTimeout(() => $('again').focus({ preventScroll: true }), 50); };
+  clearTimeout(overTimer);
+  if (delay) { go.textContent = $('ovT').textContent.toUpperCase(); go.hidden = false; void go.offsetWidth; go.classList.add('show'); overTimer = setTimeout(reveal, delay); } else reveal();
   ev('game_over', { score: r.score, level: r.level, cleared: r.cleared, avg_accuracy: avg, new_best: newBest ? 1 : 0, mode: r.m.id, max_combo: r.maxCombo });
-  setTimeout(() => $('again').focus({ preventScroll: true }), 50);
 }
 async function setNear(lr, newBest) {
   const msgs = [];
@@ -826,7 +830,7 @@ function renderMenu() {
   $('how').hidden = S.totals.games >= 3;
   $('bestM').textContent = S.best ? `Best: ${fmt(S.best)}` : 'Tip: draw big and in one go';
 }
-const goMenu = () => { st = 'menu'; run = null; cards = []; fx = []; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals', 'style']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
+const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals', 'style']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
 $('play').onclick = () => start('endless');
 $('dailyBtn').onclick = () => start('daily');
 $('zenBtn').onclick = () => start('zen');
@@ -849,7 +853,7 @@ function syncDock() {
 addEventListener('pointerdown', () => music.warm(), { once: true, capture: true });
 document.addEventListener('keydown', (e) => {
   const typing = /INPUT|TEXTAREA/.test((e.target || {}).tagName || '');
-  if (st === 'over' && !typing && (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') && $('hs').hidden) { e.preventDefault(); start(lastMode.id, lastMode.opts); }
+  if (st === 'over' && overReady && !typing && (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') && $('hs').hidden) { e.preventDefault(); start(lastMode.id, lastMode.opts); }
   else if (st === 'play' && (e.key === 'Escape' || e.key === 'p')) pause();
 });
 document.querySelectorAll('.coffee').forEach((a) => a.addEventListener('click', () => ev('coffee_click', { placement: a.closest('#over') ? 'game_over' : 'menu', value: 5, currency: 'USD' })));
