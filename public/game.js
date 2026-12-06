@@ -25,7 +25,7 @@ const defaults = () => ({
   totals: { games: 0, clears: 0, perfects: 0, byShape: {}, perfByShape: {}, maxCombo: 0, maxLevel: 0, dailies: 0, powers: 0 },
   missions: { day: '', list: [] }, ach: {}, daily: {},
   own: { theme: ['neon'], trail: ['classic'], skin: ['classic'] }, eq: { theme: 'neon', trail: 'classic', skin: 'classic' },
-  muted: false, group: '', installNudged: 0,
+  muted: false, musicOff: false, lightsOff: false, group: '', installNudged: 0,
 });
 let S = defaults();
 try {
@@ -125,7 +125,7 @@ const TPL = {}; for (const k in SHAPES) TPL[k] = norm(SHAPES[k].s);
 const THRESH = 3.0;
 
 /* ---------- audio: sfx + rhythm track ---------- */
-let ac = null, master = null, musicBus = null;
+let ac = null, master = null;
 const PENT = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const hz = (semi) => 440 * Math.pow(2, semi / 12);
 function initAudio() {
@@ -133,7 +133,6 @@ function initAudio() {
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       master = ac.createGain(); master.gain.value = S.muted ? 0 : 1; master.connect(ac.destination);
-      musicBus = ac.createGain(); musicBus.gain.value = 0.55; musicBus.connect(master);
     } catch (e) { ac = null; }
   } else if (ac.state === 'suspended') ac.resume();
 }
@@ -146,35 +145,128 @@ function tone(f, d = 0.08, type = 'triangle', v = 0.12, when = 0, bus = null, sl
     o.connect(g).connect(bus || master); o.start(t0); o.stop(t0 + d + 0.02);
   } catch (e) {}
 }
-let noiseBuf = null;
-function hat(t0, v = 0.05) {
-  if (!ac) return;
-  if (!noiseBuf) { noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.1, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 7000; g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
-  s.connect(f).connect(g).connect(musicBus); s.start(t0); s.stop(t0 + 0.06);
-}
 const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 const bpmFor = (lv, zen) => (zen ? 84 : Math.min(150, 96 + (lv - 1) * 6));
-const BASS = [0, -1, 0, -1, 7, -1, 5, -1, 0, -1, 0, -1, 10, -1, 7, -1];
-const ARP = [12, 15, 19, 15, 12, 15, 22, 19];
+/* ---------- music: the Shape Rush anthem, looped, plus its light map ---------- */
+const TRACK = '/shape-rush-anthem.mp3', LAT = 0.06; // LAT: audio output latency, so lights land with what you hear
+let LM = null, lmBusy = false; // light map: bpm, beat phase, kick/snare/hat onsets, 30 fps band envelopes
+function loadMap() {
+  if (LM || lmBusy) return; lmBusy = true;
+  fetch('/lightmap.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.env) LM = j; }).catch(() => {}).finally(() => { lmBusy = false; });
+}
 const music = {
-  on: false, step: 0, nextT: 0, timer: 0, beats: [],
-  start() { if (!ac) return; this.stop(); this.on = true; this.step = 0; this.nextT = ac.currentTime + 0.1; this.beats = []; this.timer = setInterval(() => this.tick(), 50); },
-  stop() { this.on = false; clearInterval(this.timer); },
-  tick() {
-    if (!this.on || !ac || !run) return;
-    const bpm = bpmFor(run.level, run.zen), sd = 60 / bpm / 2;
-    while (this.nextT < ac.currentTime + 0.2) {
-      const t0 = this.nextT, s = this.step % 16, root = -36 + (run.level > 4 ? 2 : 0);
-      if (s % 2 === 0) { tone(120, 0.14, 'sine', 0.5, t0 - ac.currentTime, musicBus, 40); this.beats.push(t0); }
-      else hat(t0, 0.05);
-      if (s % 4 === 2) hat(t0, 0.03);
-      const b = BASS[s]; if (b >= 0) tone(hz(root + b), sd * 1.6, 'sawtooth', 0.12, t0 - ac.currentTime, musicBus);
-      if (run.level >= 3 && s % 2 === 1) tone(hz(ARP[(s >> 1) % ARP.length] - 12 + root + 24), sd * 0.9, 'square', 0.025, t0 - ac.currentTime, musicBus);
-      this.step++; this.nextT += sd;
-    }
+  el: null, on: false, held: false, mode: 'audio', t0: 0, lastCT: -1, lastWall: 0, lastT: 0, fadeTimer: 0,
+  init() {
+    if (this.el) return;
+    const a = new Audio(); a.src = TRACK; a.loop = true; a.preload = 'none'; a.volume = 0.8; a.muted = !!S.musicOff;
+    a.setAttribute('playsinline', ''); this.el = a;
   },
+  warm() { this.init(); if (this.el.preload === 'none') { this.el.preload = 'auto'; try { this.el.load(); } catch (e) {} } loadMap(); },
+  mute(off) { if (this.el) this.el.muted = !!off; },
+  play() {
+    const a = this.el; if (!a) return;
+    try { const p = a.play(); if (p && p.catch) p.catch(() => { if (this.on && this.mode === 'audio') { this.mode = 'clock'; this.t0 = performance.now() - this.lastT * 1000; } }); } catch (e) { this.mode = 'clock'; }
+  },
+  start() {
+    this.init(); loadMap(); clearInterval(this.fadeTimer);
+    const a = this.el; a.muted = !!S.musicOff; a.volume = 0.8;
+    try { a.currentTime = 0; } catch (e) {}
+    this.on = true; this.held = false; this.mode = 'audio'; this.lastCT = -1; this.lastT = 0; this.t0 = performance.now();
+    lights.reset(); this.play();
+  },
+  pause() { if (!this.on) return; this.held = true; if (this.el) this.el.pause(); },
+  resume() { if (!this.on) return; this.held = false; if (this.mode === 'clock') this.t0 = performance.now() - this.lastT * 1000; this.play(); },
+  stop() {
+    if (!this.on) return; this.on = false; this.held = false; const a = this.el; if (!a) return;
+    clearInterval(this.fadeTimer); let v = a.volume;
+    this.fadeTimer = setInterval(() => { v -= 0.1; if (v <= 0.02 || a.paused) { clearInterval(this.fadeTimer); a.pause(); a.volume = 0.8; } else a.volume = v; }, 60);
+  },
+  // seconds into the track as it is heard right now (-1 when nothing is playing)
+  time(now) {
+    if (!this.on) return -1;
+    const dur = (this.el && isFinite(this.el.duration) && this.el.duration) || (LM && LM.dur) || 225;
+    let t;
+    if (this.held) return this.lastT;
+    if (this.mode === 'clock') t = (now - this.t0) / 1000 - LAT;
+    else {
+      const a = this.el; if (a.paused || a.readyState < 2) return this.lastT;
+      const ct = a.currentTime; if (ct !== this.lastCT) { this.lastCT = ct; this.lastWall = now; }
+      t = ct + Math.min(0.12, (now - this.lastWall) / 1000) - LAT;
+    }
+    t = ((t % dur) + dur) % dur; this.lastT = t; return t;
+  },
+};
+
+/* ---------- light show: strobes, beat pulses and neon lasers driven by the light map ---------- */
+const TAU = Math.PI * 2;
+const lights = {
+  ik: 0, is: 0, ih: 0, beat: -9, last: -1, strobe: 0, strobeCol: '#ffffff', lastStrobe: -9, bolts: [], fan: 0, kickE: 0, snareE: 0, e: { low: 0, mid: 0, high: 0, sec: 0 }, tt: 0,
+  reset() { this.ik = this.is = this.ih = 0; this.beat = -9; this.last = -1; this.strobe = 0; this.bolts = []; this.lastStrobe = -9; },
+  get active() { return !S.lightsOff && !reduce.matches && LM && music.on; },
+  update(dt, now) {
+    this.strobe = Math.max(0, this.strobe - dt * 8); this.kickE = Math.max(0, this.kickE - dt * 4); this.snareE = Math.max(0, this.snareE - dt * 5);
+    for (const b of this.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; }
+    this.bolts = this.bolts.filter((b) => b.life > 0);
+    if (!LM || !music.on) return;
+    const t = music.time(now); if (t < 0) return; this.tt = t;
+    if (t < this.last - 1) { this.ik = this.is = this.ih = 0; this.beat = -9; } // the track looped
+    this.last = t;
+    const per = 60 / LM.bpm, bi = Math.floor((t - (LM.phase % per)) / per);
+    if (bi !== this.beat) { this.beat = bi; beatPulse = 1; this.onBeat(bi, t); }
+    const fire = (arr, key, fn) => { while (this[key] < arr.length && arr[this[key]] <= t) { if (t - arr[this[key]] < 0.18) fn(arr[this[key]]); this[key]++; } };
+    fire(LM.kick, 'ik', () => this.onKick(t)); fire(LM.snare, 'is', () => this.onSnare()); fire(LM.hat, 'ih', () => this.onHat());
+    const i = Math.min(LM.env.low.length - 1, Math.floor(t * LM.fps)), E = LM.env;
+    this.e.low = E.low[i] / 255; this.e.mid = E.mid[i] / 255; this.e.high = E.high[i] / 255; this.e.sec = E.sec[i] / 255;
+  },
+  onBeat(bi, t) {
+    if (((bi - LM.barSlot) % 4 + 4) % 4 === 0) { this.fan = (this.fan + 1) % 4; if (this.kickOk(t)) this.flash(t, 0.26, this.fan % 2 ? col.blue : col.red); }
+  },
+  kickOk(t) { return t - this.lastStrobe >= 0.34 || t < this.lastStrobe; }, // never more than ~3 flashes a second
+  flash(t, a, c) { this.strobe = Math.max(this.strobe, a / 0.26); this.strobeCol = c; this.lastStrobe = t; },
+  onKick(t) {
+    this.kickE = 1; if (this.kickOk(t)) this.flash(t, 0.2, '#ffffff');
+    if (this.bolts.length < 22) this.bolt(0.55 + this.e.sec * 0.5);
+  },
+  onSnare() { this.snareE = 1; if (this.bolts.length < 22) { this.bolt(1); this.bolt(1); } },
+  onHat() { if (this.e.high > 0.55 && this.bolts.length < 18 && Math.random() < 0.35) this.bolt(0.6, true); },
+  bolt(power, small) { // a laser bolt shot from a random point on the screen edge across it, in any direction
+    const side = Math.random() * 4 | 0, u = Math.random(), diag = Math.hypot(W, H);
+    let x, y, a;
+    if (side === 0) { x = u * W; y = -10; a = Math.PI / 2; } else if (side === 1) { x = W + 10; y = u * H; a = Math.PI; } else if (side === 2) { x = u * W; y = H + 10; a = -Math.PI / 2; } else { x = -10; y = u * H; a = 0; }
+    a += (Math.random() - 0.5) * 1.9; const v = diag * (small ? 1.2 : 1.9) * (0.8 + Math.random() * 0.5);
+    const cs = [col.blue, col.red, col.sun, col.ok, '#9b5cff'];
+    this.bolts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, len: diag * (small ? 0.12 : 0.28), life: diag / v * 1.1, c: cs[Math.random() * cs.length | 0], w: (small ? 2 : 3.5) * power });
+  },
+  draw() {
+    if (!this.active) return;
+    const t = this.tt, per = 60 / LM.bpm, bp = (t - (LM.phase % per)) / per, diag = Math.hypot(W, H), e = this.e;
+    const level = 0.35 + e.sec * 0.5 + this.kickE * 0.25 + e.mid * 0.2;
+    const cs = [col.blue, col.red, col.sun, col.ok, '#9b5cff'];
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    // rigs in the corners and top centre; the pattern changes every bar and every angle is reachable
+    const rigs = [[0, 0, 0.78], [W, 0, 2.36], [0, H, -0.78], [W, H, -2.36], [W / 2, -4, 1.57]];
+    rigs.forEach(([x, y, aim], k) => {
+      const nb = 3 + Math.floor(e.sec * 3 + this.kickE), pat = this.fan, dir = k % 2 ? -1 : 1;
+      let spread = 0.28, sweep;
+      if (pat === 0) sweep = Math.sin(bp * Math.PI / 2 + k) * 0.8;               // slow sweep
+      else if (pat === 1) { sweep = Math.sin(bp * Math.PI) * 1.2; spread = 0.4; }   // fast cross-fire
+      else if (pat === 2) { sweep = dir * bp * Math.PI / 2; spread = TAU / (nb + 1); } // full spin, every direction
+      else { sweep = Math.sin(bp * Math.PI / 2) * 0.5; spread = 0.12 + 0.35 * (0.5 + 0.5 * Math.sin(bp * Math.PI / 2 + k)); } // open and close
+      const c = cs[(k + (this.beat >> 2)) % cs.length]; ctx.strokeStyle = c;
+      ctx.beginPath();
+      for (let j = 0; j < nb; j++) { const a = aim + sweep + (j - (nb - 1) / 2) * spread; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * diag * 1.2, y + Math.sin(a) * diag * 1.2); }
+      ctx.globalAlpha = 0.10 * level; ctx.lineWidth = 16; ctx.stroke();
+      ctx.globalAlpha = 0.22 * level; ctx.lineWidth = 6; ctx.stroke();
+      ctx.globalAlpha = 0.55 * level; ctx.lineWidth = 1.6; ctx.stroke();
+    });
+    for (const b of this.bolts) {
+      const d = Math.hypot(b.vx, b.vy), tx = b.x - b.vx / d * b.len, ty = b.y - b.vy / d * b.len;
+      ctx.strokeStyle = b.c; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(b.x, b.y);
+      ctx.globalAlpha = 0.25; ctx.lineWidth = b.w * 4; ctx.stroke(); ctx.globalAlpha = 0.9; ctx.lineWidth = b.w; ctx.stroke();
+    }
+    ctx.restore();
+  },
+  drawStrobe() { if (this.active && this.strobe > 0) { ctx.globalAlpha = Math.min(0.26, this.strobe * 0.26); ctx.fillStyle = this.strobeCol; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } },
 };
 function sfxHit(combo, grade) {
   const semi = PENT[Math.min(combo, PENT.length - 1)];
@@ -258,15 +350,21 @@ function toast(s, gold) {
 /* ---------- spawn generator (deterministic from seed) ---------- */
 const GAPB = [4, 3, 3, 2.5, 2.5, 2, 2, 2, 1.5];
 const POWERS = [['gold', 0.3], ['slow', 0.2], ['shield', 0.17], ['x2', 0.15], ['life', 0.1], ['blast', 0.08]];
-function makeGen(seed, zen, feat) {
-  const r = rng(seed); let nt = 0.8; const last = [-9, -9, -9];
-  const lvAt = (t) => Math.min(zen ? 4 : 99, 1 + Math.floor(t / (zen ? 30 : 20)));
+// Open-ended runs (Endless and untimed challenges) ramp slowly so a typical run lasts about as long as the anthem (3:45).
+// The 90 second Daily and Zen keep their original pacing. tools/difficulty-sim.js is the bot that picked these numbers.
+const T_LEN = 30;
+const T_GAP = [3.1, 3.0, 2.9, 2.8, 2.7, 2.6, 2.5, 2.4, 2.3, 2.2, 2.1, 2.0];
+const T_FALL = [7.2, 7.0, 6.8, 6.5, 6.2, 5.9, 5.6, 5.3, 5.0, 4.8, 4.6, 4.4];
+const levelLen = (zen, tuned) => (zen || tuned ? T_LEN : 20);
+function makeGen(seed, zen, feat, tuned) {
+  const r = rng(seed); let nt = 0.8; const last = [-9, -9, -9], L = levelLen(zen, tuned);
+  const lvAt = (t) => Math.min(zen ? 4 : 99, 1 + Math.floor(t / L));
   return {
     upTo(gt) {
       const out = [];
       while (nt <= gt) {
-        const lv = lvAt(nt), breather = !zen && (nt % 20) >= 17, u = r();
-        let n = breather ? 1 : lv >= 7 ? (u < 0.2 ? 3 : u < 0.5 ? 2 : 1) : lv >= 4 ? (u < 0.25 ? 2 : 1) : 1;
+        const lv = lvAt(nt), breather = !zen && (nt % L) >= L - 3, u = r();
+        let n = tuned ? (breather || lv < 8 ? 1 : u < 0.2 ? 2 : 1) : breather ? 1 : lv >= 7 ? (u < 0.2 ? 3 : u < 0.5 ? 2 : 1) : lv >= 4 ? (u < 0.25 ? 2 : 1) : 1;
         if (zen) n = Math.min(n, 2);
         const pool = poolFor(lv), weights = pool.map((k) => (k === feat ? 3 : 1)), wsum = weights.reduce((a, b) => a + b, 0);
         for (let i = 0; i < n; i++) {
@@ -276,13 +374,13 @@ function makeGen(seed, zen, feat) {
           if (lv >= 2 && !breather && pr < 0.09) { let y = pt, acc = 0; for (const [name, w] of POWERS) { acc += w; if (y <= acc) { pw = name; break; } } pw = pw || 'gold'; }
           if (free.length) { const lane = free[Math.floor(pickLane * free.length)]; last[lane] = nt; out.push({ t: nt, k, lane, pw }); }
         }
-        nt += 60 / bpmFor(lv, zen) * GAPB[Math.min(lv - 1, GAPB.length - 1)] * (zen ? 1.35 : 1) * (breather ? 1.8 : 1);
+        nt += (tuned ? T_GAP[Math.min(lv - 1, T_GAP.length - 1)] : 60 / bpmFor(lv, zen) * GAPB[Math.min(lv - 1, GAPB.length - 1)] * (zen ? 1.35 : 1)) * (breather ? 1.8 : 1);
       }
       return out;
     },
   };
 }
-const fallTime = (lv, zen) => (zen ? 7 : Math.max(2.9, Math.max(6, 12 - lv) * 60 / bpmFor(lv, false)));
+const fallTime = (lv, zen, tuned) => (zen ? 7 : tuned ? T_FALL[Math.min(lv - 1, T_FALL.length - 1)] : Math.max(2.9, Math.max(6, 12 - lv) * 60 / bpmFor(lv, false)));
 
 /* ---------- state ---------- */
 let st = 'menu', cards = [], fx = [], ink = [], drawing = null, finTimer = 0;
@@ -303,14 +401,14 @@ function modeInfo(id, opts = {}) {
 }
 
 function start(id, opts) {
-  const m = modeInfo(id, opts); lastMode = { id, opts };
+  const m = modeInfo(id, opts); lastMode = { id, opts }; const tuned = id !== 'zen' && !m.timed;
   initAudio();
   const bonus = touchStreak();
   ensureMissions();
   const week = id === 'challenge' && Number.isFinite(opts.week) ? opts.week : weekIdx(), feat = SHAPE_KEYS[week % SHAPE_KEYS.length];
   const ref = id === 'daily' ? ((S.daily[m.day] || {}).best || 0) : S.best;
   run = {
-    m, week, zen: id === 'zen', seed: m.seed, gen: makeGen(m.seed, id === 'zen', feat), feat,
+    m, week, zen: id === 'zen', tuned, seed: m.seed, gen: makeGen(m.seed, id === 'zen', feat, tuned), feat,
     score: 0, combo: 0, maxCombo: 0, lives: 3, gt: 0, level: 1, cleared: 0, accSum: 0, perfects: 0, hist: [], shapes: {},
     shields: 0, slowT: 0, x2T: 0, ref, passed: false, powers: 0, streakBonus: bonus || 0, ended: false, trailT: 0,
   };
@@ -457,15 +555,15 @@ let last = performance.now();
 function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); render(); requestAnimationFrame(frame); }
 function update(dt) {
   const { ch, hitY, cw } = geo();
-  if (ac && music.on) { while (music.beats.length && music.beats[0] <= ac.currentTime) { music.beats.shift(); beatPulse = 1; } }
+  lights.update(dt, performance.now());
   beatPulse = Math.max(0, beatPulse - dt * 5); comboPulse = Math.max(0, comboPulse - dt * 3); flashA = Math.max(0, flashA - dt * 1.4); shake = Math.max(0, shake - dt * 30);
   if (st === 'play') {
     const r = run; r.slowT = Math.max(0, r.slowT - dt); r.x2T = Math.max(0, r.x2T - dt);
     const ts = r.slowT > 0 ? 0.55 : 1, gdt = dt * ts; r.gt += gdt;
-    const lv = Math.min(r.zen ? 4 : 99, 1 + Math.floor(r.gt / (r.zen ? 30 : 20)));
+    const lv = Math.min(r.zen ? 4 : 99, 1 + Math.floor(r.gt / levelLen(r.zen, r.tuned)));
     if (lv !== r.level) { r.level = lv; hud(); ev('level_up', { level: lv }); if (!r.zen) { fx.push({ t: 'big', s: `Level ${lv}`, c: col.blue, life: 1.1 }); sfxLevel(); flash(col.blue, 0.15); } }
     for (const e of r.gen.upTo(r.gt)) cards.push({ k: e.k, lane: e.lane, y: -ch, dead: 0, pw: e.pw });
-    const sp = (hitY + ch) / fallTime(r.level, r.zen);
+    const sp = (hitY + ch) / fallTime(r.level, r.zen, r.tuned);
     for (const c of cards) {
       if (c.dead) continue; c.y += sp * gdt;
       if (c.y + ch >= hitY) {
@@ -538,6 +636,7 @@ function render() {
     ctx.strokeStyle = col.red; ctx.lineWidth = 4 + beatPulse * 3; ctx.shadowColor = col.red; ctx.shadowBlur = 14 + beatPulse * 18; ctx.beginPath(); ctx.moveTo(0, hitY); ctx.lineTo(W, hitY); ctx.stroke(); ctx.shadowBlur = 0;
     ctx.fillStyle = col.red; ctx.font = '16px "Rajdhani",sans-serif'; ctx.textAlign = 'left'; ctx.fillText('draw before cards reach the line', 12, hitY + 20);
   }
+  if (playing || st === 'pause') lights.draw();
   for (const c of cards) drawCard(c);
   for (const f of fx) {
     ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.4));
@@ -551,6 +650,7 @@ function render() {
   ctx.globalAlpha = 1;
   strokeInk(ink, col.blue, 7, 0, S.eq.trail);
   ctx.restore();
+  if (playing) lights.drawStrobe();
   if (flashA > 0) { ctx.globalAlpha = Math.min(0.5, flashA); ctx.fillStyle = flashC; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   if (playing) drawHud();
 }
@@ -724,13 +824,21 @@ $('dailyBtn').onclick = () => start('daily');
 $('zenBtn').onclick = () => start('zen');
 $('again').onclick = () => start(lastMode.id, lastMode.opts);
 $('menuBtn').onclick = goMenu;
-const pause = () => { if (st !== 'play') return; st = 'pause'; music.stop(); $('quit').textContent = run.zen ? 'End run' : 'Quit to menu'; $('paused').hidden = false; ev('game_pause', { level: run.level, score: run.score }); };
+const pause = () => { if (st !== 'play') return; st = 'pause'; music.pause(); $('quit').textContent = run.zen ? 'End run' : 'Quit to menu'; $('paused').hidden = false; ev('game_pause', { level: run.level, score: run.score }); };
 $('pause').onclick = pause;
-$('resume').onclick = () => { st = 'play'; $('paused').hidden = true; last = performance.now(); music.start(); ev('game_resume', { level: run.level }); };
+$('resume').onclick = () => { st = 'play'; $('paused').hidden = true; last = performance.now(); music.resume(); ev('game_resume', { level: run.level }); };
 $('restart').onclick = () => { $('paused').hidden = true; start(lastMode.id, lastMode.opts); };
 $('quit').onclick = () => { $('paused').hidden = true; if (run.zen && run.cleared) { st = 'play'; endRun('quit'); } else goMenu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-$('mute').onclick = () => { S.muted = !S.muted; if (master) master.gain.value = S.muted ? 0 : 1; $('mute').classList.toggle('off', S.muted); save(); };
+$('mute').onclick = () => { S.muted = !S.muted; if (master) master.gain.value = S.muted ? 0 : 1; syncDock(); save(); };
+$('music').onclick = () => { S.musicOff = !S.musicOff; music.mute(S.musicOff); syncDock(); save(); ev('music_toggle', { on: S.musicOff ? 0 : 1 }); };
+$('lights').onclick = () => { S.lightsOff = !S.lightsOff; syncDock(); save(); ev('lights_toggle', { on: S.lightsOff ? 0 : 1 }); };
+function syncDock() {
+  $('mute').classList.toggle('off', S.muted);
+  for (const [id, off] of [['music', S.musicOff], ['lights', S.lightsOff]]) { const b = $(id); b.classList.toggle('off', off); b.setAttribute('aria-pressed', String(!off)); }
+}
+// start fetching the track on the first touch so it is ready by the time Play is pressed
+addEventListener('pointerdown', () => music.warm(), { once: true, capture: true });
 document.addEventListener('keydown', (e) => {
   const typing = /INPUT|TEXTAREA/.test((e.target || {}).tagName || '');
   if (st === 'over' && !typing && (e.key === 'Enter' || e.key === ' ' || e.key === 'r' || e.key === 'R') && $('hs').hidden) { e.preventDefault(); start(lastMode.id, lastMode.opts); }
@@ -775,7 +883,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 })();
 
 /* ---------- boot ---------- */
-applyTheme(); resize(); $('mute').classList.toggle('off', S.muted); renderMenu();
+applyTheme(); resize(); syncDock(); renderMenu();
 requestAnimationFrame(frame);
 if (location.hostname === 'localhost') window.__shaperush = { get S() { return S; }, start, get run() { return run; }, get cards() { return cards; }, hit, endRun, hud, makeGen, rng, finish }; // dev hook for tests
 })();

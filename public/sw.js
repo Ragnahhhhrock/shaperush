@@ -1,6 +1,6 @@
-const CACHE = 'shaperush-v1';
+const CACHE = 'shaperush-v2';
 const SHELL = ['/', '/game.js', '/site.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg', '/badge.svg',
-  '/fonts/audiowide-latin-400-normal.woff2', '/fonts/rajdhani-latin-500-normal.woff2', '/fonts/rajdhani-latin-700-normal.woff2'];
+  '/fonts/audiowide-latin-400-normal.woff2', '/fonts/rajdhani-latin-500-normal.woff2', '/fonts/rajdhani-latin-700-normal.woff2', '/lightmap.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -10,10 +10,10 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/') || url.pathname.endsWith('.mp3') || req.headers.has('range')) return; // the track streams straight from the network
   // network first so updates land fast; fall back to cache when offline
   e.respondWith(fetch(req).then((res) => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
+    if (res.status === 200) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('/') : Response.error()))));
 });

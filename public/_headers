@@ -17,3 +17,9 @@
 
 /index.html
   Cache-Control: no-cache
+
+/shape-rush-anthem.mp3
+  Cache-Control: public, max-age=604800
+
+/lightmap.json
+  Cache-Control: public, max-age=3600

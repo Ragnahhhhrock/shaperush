@@ -17,11 +17,17 @@ Memorise a card of 1 to 3 shapes, watch it flip blank, then draw it from memory 
 
 ## Features
 - Modes: Endless, Daily Challenge (90 seconds, same shapes for everyone, UTC day), Zen (no lives), friend challenges by link.
-- Combos and multipliers, accuracy tiers, power-ups, a weekly bonus shape, rhythm backing track.
+- Combos and multipliers, accuracy tiers, power-ups, a weekly bonus shape.
 - Retention: daily streaks, daily missions, trophies, sparks to unlock themes, trails and card skins.
 - Boards: Daily, Weekly, All-time and Friends (shared code) on a Cloudflare Worker with D1.
 - Sharing: result card image and text, challenge links.
 - PWA: installable, offline shell, optional daily reminder (Chrome on Android, installed app only).
+
+## Music and light show
+- `public/shape-rush-anthem.mp3` plays during every run (looped) and fades out at game over. The ♫ button (bottom right, always visible) turns it on or off and the choice is saved. FX in the HUD still controls sound effects only.
+- `public/lightmap.json` is the track analysed offline: 132 BPM beat grid, kick/snare/hat onsets and 30 fps band energy. The game reads the audio clock and fires strobes, beat pulses, sweeping laser fans and shooting laser bolts from it, so the show stays locked to the music (including after the loop point). The ✦ button turns the lights off; they are also off for `prefers-reduced-motion`. Strobe flashes are capped at about 3 a second.
+- To change the track: `python3 tools/analyze_audio.py new.mp3 public/lightmap.json` (needs numpy, scipy, ffmpeg), then replace the mp3.
+- Endless and untimed challenges ramp slowly so a typical run lasts about as long as the track (3:45); Daily (90 s) and Zen keep their original pacing. `node tools/difficulty-sim.js` runs the bot-player simulation used to pick `T_GAP` and `T_FALL` in `game.js`.
 
 ## Development
 `npx wrangler dev` runs the Worker and static assets locally. The Worker creates and migrates its D1 tables on first request (see `ensureSchema` in `src/worker.js`); `schema.sql` mirrors the result.
