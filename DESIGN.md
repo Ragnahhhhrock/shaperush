@@ -36,3 +36,6 @@ Hit line (4px magenta with glow), lane lines (2px lane colour), shape card, HUD 
 - Every page: title, description, canonical, Open Graph, Twitter card, theme-color, favicon set.
 - Footer on content pages carries the "Part of 30 Products 30 Days" badge linking to https://30products30days.com.
 - New assets must use these tokens. If one is missing, extend this file first.
+
+## Shape Recall
+Shares every token and component above. Extra pieces: a flip card (scaleX flip, cyan border, lime when passed, magenta when failed), a countdown bar (lime to memorise, magenta to draw) and a verdict panel. Player ink is ink (#f4f0ff) laid over the original card.

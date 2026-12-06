@@ -1,0 +1,16 @@
+{
+  "name": "Shape Recall",
+  "short_name": "Shape Recall",
+  "description": "Memorise the shape, then draw it from memory. A free mobile browser game.",
+  "start_url": "/recall/",
+  "scope": "/recall/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0618",
+  "theme_color": "#0b0618",
+  "icons": [
+    { "src": "/recall/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/recall/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/recall/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

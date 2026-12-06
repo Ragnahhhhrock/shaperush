@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shape Recall: memorise the shape, then draw it</title>
+<meta name="description" content="Shape Recall is a free mobile browser game. Memorise a card of shapes, watch it flip blank, then draw it from memory before time runs out. No download needed.">
+<link rel="canonical" href="https://shaperush.me/recall/">
+<meta name="theme-color" content="#0b0618">
+<!-- LAUNCH DAY: change noindex to index,follow and add /recall/ to ../sitemap.xml -->
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Shape Recall">
+<meta property="og:title" content="Shape Recall: memorise the shape, then draw it">
+<meta property="og:description" content="A card of shapes flashes up, then flips blank. Draw it from memory before the time runs out. Free in your phone's browser.">
+<meta property="og:url" content="https://shaperush.me/recall/">
+<meta property="og:image" content="https://shaperush.me/recall/og-image.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shape Recall title next to a card of shapes and a blank card with a rough redraw">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shape Recall: memorise the shape, then draw it">
+<meta name="twitter:description" content="A card of shapes flashes up, then flips blank. Draw it from memory before the time runs out. Free in your phone's browser.">
+<meta name="twitter:image" content="https://shaperush.me/recall/og-image.png">
+<link rel="icon" href="/recall/favicon.ico" sizes="48x48"><link rel="icon" href="/recall/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/recall/apple-touch-icon.png"><link rel="manifest" href="/recall/site.webmanifest">
+<link rel="preload" href="/fonts/audiowide-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://shaperush.me/recall/#site","name":"Shape Recall","url":"https://shaperush.me/recall/"},{"@type":"VideoGame","name":"Shape Recall","url":"https://shaperush.me/recall/","description":"A free mobile browser game where you memorise a card of shapes, then draw it from memory before time runs out.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","genre":"Puzzle","inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://shaperush.me/recall/og-image.png"}]}</script>
+<style>
+@font-face{font-family:"Audiowide";font-display:swap;src:url(/fonts/audiowide-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:500;font-display:swap;src:url(/fonts/rajdhani-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:700;font-display:swap;src:url(/fonts/rajdhani-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:dark;--bg:#0b0618;--grid:#2a1a55;--ink:#f4f0ff;--card:#150c2e;--soft:#a79bd1;--red:#ff3ea5;--blue:#2ef2ff;--sun:#c6ff3d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));pointer-events:none;font-size:18px}
+.hud b{font:400 22px "Audiowide",sans-serif;font-variant-numeric:tabular-nums}
+.hud .lives{letter-spacing:2px;color:var(--red);font-size:22px}
+.hud .sp{flex:1}.hud .combo{color:var(--sun)}
+.pbtn{pointer-events:auto;width:44px;height:44px;border-radius:10px;border:2px solid var(--blue);background:var(--card);color:var(--ink);font:400 16px "Audiowide",sans-serif;cursor:pointer}
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(2px)}
+.ov[hidden]{display:none}
+.panel{width:min(400px,100%);background:var(--card);border:2px solid var(--blue);border-radius:14px;box-shadow:6px 6px 0 var(--red);padding:26px 24px 24px;text-align:center}
+.panel h1{font:400 clamp(34px,10vw,48px)/1.05 "Audiowide",sans-serif;margin:0 0 6px}
+.panel h1 span{display:block;font-size:.45em;color:var(--soft);margin-top:6px;font-family:"Rajdhani",sans-serif}
+.panel ol{text-align:left;margin:14px 0 18px;padding-left:22px}.panel li{margin:4px 0}
+.go{width:100%;min-height:58px;border:2px solid var(--ink);border-radius:10px;background:var(--red);color:#0b0618;font:400 22px "Audiowide",sans-serif;cursor:pointer;box-shadow:4px 4px 0 var(--blue)}
+.go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--blue)}
+.go:disabled{opacity:.4;cursor:default;box-shadow:none}
+.go:focus-visible,.pbtn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.go.alt{background:transparent;color:var(--ink);border-color:var(--blue);box-shadow:none;margin-top:12px;min-height:48px;font-size:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
+.stats div{border:2px solid var(--grid);border-radius:12px;padding:8px 4px}
+.stats b{display:block;font:400 22px "Audiowide",sans-serif}.stats small{color:var(--soft);font-size:14px}
+.best{color:var(--soft);margin:10px 0 0;font-size:16px}
+.badge{margin:14px 0 0;font-size:15px;color:var(--soft)}.badge .bimg{border:0;display:inline-block;margin-bottom:6px}.badge img{display:block;max-width:100%;height:auto}.badge a{color:var(--blue);text-decoration:none;border-bottom:1px solid var(--grid)}.badge a.bimg{border:0}
+.ctl{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center;padding:0 20px}
+.ctl[hidden],.verdict[hidden]{display:none}
+.ctl .go{width:auto;flex:1;max-width:190px}
+.ctl .go.alt{margin-top:0;min-height:58px;font-size:20px}
+.verdict{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(400px,calc(100% - 32px));background:var(--card);border:2px solid var(--blue);border-radius:14px;box-shadow:6px 6px 0 var(--red);padding:16px 18px 18px;text-align:center}
+.verdict.pass{border-color:var(--sun)}.verdict.fail{border-color:var(--red)}
+.verdict h2{font:400 26px/1.1 "Audiowide",sans-serif;margin:0 0 4px}.verdict.pass h2{color:var(--sun)}.verdict.fail h2{color:var(--red)}
+.verdict p{margin:0 0 12px;color:var(--soft);font-size:18px}
+.verdict .go{min-height:52px;font-size:20px}
+.other{display:block;margin-top:12px;color:var(--blue);font-size:16px}
+</style></head><body>
+<noscript><p style="padding:24px">Shape Recall needs JavaScript. Turn it on to play.</p></noscript>
+<canvas id="cv" role="img" aria-label="Shape Recall game board. A card of shapes is shown, then flips blank. Draw the shapes from memory with your finger."></canvas>
+<div class="hud"><span class="lives" id="lives">♥♥♥</span><span>Round <b id="rnd">1</b></span><span class="sp"></span><span class="combo" id="combo"></span><b id="score">0</b><button class="pbtn" id="pause" aria-label="Pause">II</button></div>
+
+<div class="ctl" id="ctl" hidden><button class="go alt" id="clear">Clear</button><button class="go" id="done">Done</button></div>
+<div class="verdict" id="verdict" role="status" hidden><h2 id="vw"></h2><p id="vd"></p><button class="go" id="next">Next round</button></div>
+
+<div class="ov" id="menu"><div class="panel">
+<h1>Shape Recall<span>Memorise it. Draw it.</span></h1>
+<ol><li>A card shows one or more shapes. Memorise it before it flips.</li><li>The card goes blank. Draw the shapes from memory before time runs out.</li><li>Every shape has to look roughly right. Miss and you lose a heart. Lose 3 and it's game over.</li></ol>
+<button class="go" id="play">Play</button>
+<p class="best" id="bestM"></p>
+<a class="other" href="/">Also play Shape Rush</a>
+<p class="badge"><a class="bimg" href="https://30products30days.com" rel="noopener"><img src="/badge.svg" width="260" height="44" alt="Part of 30 Products 30 Days"></a><br><a href="/privacy">Privacy</a></p>
+</div></div>
+
+<div class="ov" id="over" hidden><div class="panel">
+<h1>Game over</h1>
+<div class="stats"><div><b id="fs">0</b><small>score</small></div><div><b id="fp">0</b><small>passed</small></div><div><b id="fa">0%</b><small>avg match</small></div></div>
+<button class="go" id="again">Play again</button>
+<p class="best" id="bestO"></p>
+<a class="other" href="/">Also play Shape Rush</a>
+</div></div>
+
+<div class="ov" id="paused" hidden><div class="panel"><h1>Paused</h1><p>The card timer is stopped.</p><button class="go" id="resume">Resume</button></div></div>
+
+<script src="/recall/judge.js"></script>
+<script src="/recall/game.js"></script>
+</body></html>
