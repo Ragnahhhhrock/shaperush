@@ -25,7 +25,7 @@ Memorise a card of 1 to 3 shapes, watch it flip blank, then draw it from memory 
 
 ## Music and light show
 - `public/shape-rush-anthem.mp3` plays during every run (looped) and fades out at game over. The ♫ button (bottom right, always visible) turns it on or off and the choice is saved. FX in the HUD still controls sound effects only.
-- `public/lightmap.json` is the track analysed offline: 132 BPM beat grid, kick/snare/hat onsets and 30 fps band energy. The game reads the audio clock and fires strobes, beat pulses, sweeping laser fans and shooting laser bolts from it, so the show stays locked to the music (including after the loop point). The ✦ button turns the lights off; they are also off for `prefers-reduced-motion`. Strobe flashes are capped at about 3 a second.
+- `public/lightmap.json` is the track analysed offline: 132 BPM beat grid, kick/snare/hat onsets and 30 fps band energy. Between streaks the lights are a faint glow. A combo milestone (5, then every 10) triggers the full show for 6 to 14 seconds (strobes, sweeping laser fans, shooting bolts) locked to the audio clock, including after the loop point. A miss ends it. The ✦ button turns the lights off; they are also off for `prefers-reduced-motion`. Strobe flashes are capped at about 3 a second.
 - To change the track: `python3 tools/analyze_audio.py new.mp3 public/lightmap.json` (needs numpy, scipy, ffmpeg), then replace the mp3.
 - Endless and untimed challenges ramp slowly so a typical run lasts about as long as the track (3:45); Daily (90 s) and Zen keep their original pacing. `node tools/difficulty-sim.js` runs the bot-player simulation used to pick `T_GAP` and `T_FALL` in `game.js`.
 

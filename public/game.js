@@ -200,10 +200,14 @@ const music = {
 /* ---------- light show: strobes, beat pulses and neon lasers driven by the light map ---------- */
 const TAU = Math.PI * 2;
 const lights = {
-  ik: 0, is: 0, ih: 0, beat: -9, last: -1, strobe: 0, strobeCol: '#ffffff', lastStrobe: -9, bolts: [], fan: 0, kickE: 0, snareE: 0, e: { low: 0, mid: 0, high: 0, sec: 0 }, tt: 0,
-  reset() { this.ik = this.is = this.ih = 0; this.beat = -9; this.last = -1; this.strobe = 0; this.bolts = []; this.lastStrobe = -9; },
+  ik: 0, is: 0, ih: 0, beat: -9, last: -1, strobe: 0, strobeCol: '#ffffff', lastStrobe: -9, bolts: [], fan: 0, kickE: 0, snareE: 0, showT: 0, showK: 0, e: { low: 0, mid: 0, high: 0, sec: 0 }, tt: 0,
+  reset() { this.ik = this.is = this.ih = 0; this.beat = -9; this.last = -1; this.strobe = 0; this.bolts = []; this.lastStrobe = -9; this.showT = this.showK = 0; },
+  // the full show plays when a streak milestone lands; between streaks the lights stay a faint glow
+  burst(secs) { this.showT = Math.max(this.showT, secs); if (this.active && this.kickOk(this.tt)) this.flash(this.tt, 0.26, col.sun); },
+  end() { this.showT = 0; },
   get active() { return !S.lightsOff && !reduce.matches && LM && music.on; },
   update(dt, now) {
+    this.showT = Math.max(0, this.showT - dt); this.showK += ((this.showT > 0 ? 1 : 0) - this.showK) * Math.min(1, dt * (this.showT > 0 ? 8 : 1.6)); if (this.showK < 0.01) this.showK = 0;
     this.strobe = Math.max(0, this.strobe - dt * 8); this.kickE = Math.max(0, this.kickE - dt * 4); this.snareE = Math.max(0, this.snareE - dt * 5);
     for (const b of this.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; }
     this.bolts = this.bolts.filter((b) => b.life > 0);
@@ -219,16 +223,17 @@ const lights = {
     this.e.low = E.low[i] / 255; this.e.mid = E.mid[i] / 255; this.e.high = E.high[i] / 255; this.e.sec = E.sec[i] / 255;
   },
   onBeat(bi, t) {
-    if (((bi - LM.barSlot) % 4 + 4) % 4 === 0) { this.fan = (this.fan + 1) % 4; if (this.kickOk(t)) this.flash(t, 0.26, this.fan % 2 ? col.blue : col.red); }
+    if (((bi - LM.barSlot) % 4 + 4) % 4 === 0) { this.fan = (this.fan + 1) % 4; if (this.showK > 0.3 && this.kickOk(t)) this.flash(t, 0.26, this.fan % 2 ? col.blue : col.red); }
   },
   kickOk(t) { return t - this.lastStrobe >= 0.34 || t < this.lastStrobe; }, // never more than ~3 flashes a second
   flash(t, a, c) { this.strobe = Math.max(this.strobe, a / 0.26); this.strobeCol = c; this.lastStrobe = t; },
   onKick(t) {
-    this.kickE = 1; if (this.kickOk(t)) this.flash(t, 0.2, '#ffffff');
+    this.kickE = 1; if (this.showK < 0.3) return;
+    if (this.kickOk(t)) this.flash(t, 0.2, '#ffffff');
     if (this.bolts.length < 22) this.bolt(0.55 + this.e.sec * 0.5);
   },
-  onSnare() { this.snareE = 1; if (this.bolts.length < 22) { this.bolt(1); this.bolt(1); } },
-  onHat() { if (this.e.high > 0.55 && this.bolts.length < 18 && Math.random() < 0.35) this.bolt(0.6, true); },
+  onSnare() { this.snareE = 1; if (this.showK > 0.3 && this.bolts.length < 22) { this.bolt(1); this.bolt(1); } },
+  onHat() { if (this.showK > 0.3 && this.e.high > 0.55 && this.bolts.length < 18 && Math.random() < 0.35) this.bolt(0.6, true); },
   bolt(power, small) { // a laser bolt shot from a random point on the screen edge across it, in any direction
     const side = Math.random() * 4 | 0, u = Math.random(), diag = Math.hypot(W, H);
     let x, y, a;
@@ -240,13 +245,13 @@ const lights = {
   draw() {
     if (!this.active) return;
     const t = this.tt, per = 60 / LM.bpm, bp = (t - (LM.phase % per)) / per, diag = Math.hypot(W, H), e = this.e;
-    const level = 0.35 + e.sec * 0.5 + this.kickE * 0.25 + e.mid * 0.2;
+    const level = 0.1 + 0.9 * this.showK * (0.4 + e.sec * 0.4 + this.kickE * 0.25 + e.mid * 0.2);
     const cs = [col.blue, col.red, col.sun, col.ok, '#9b5cff'];
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     // rigs in the corners and top centre; the pattern changes every bar and every angle is reachable
     const rigs = [[0, 0, 0.78], [W, 0, 2.36], [0, H, -0.78], [W, H, -2.36], [W / 2, -4, 1.57]];
     rigs.forEach(([x, y, aim], k) => {
-      const nb = 3 + Math.floor(e.sec * 3 + this.kickE), pat = this.fan, dir = k % 2 ? -1 : 1;
+      const nb = 2 + Math.floor(this.showK * (1 + e.sec * 3 + this.kickE)), pat = this.fan, dir = k % 2 ? -1 : 1;
       let spread = 0.28, sweep;
       if (pat === 0) sweep = Math.sin(bp * Math.PI / 2 + k) * 0.8;               // slow sweep
       else if (pat === 1) { sweep = Math.sin(bp * Math.PI) * 1.2; spread = 0.4; }   // fast cross-fire
@@ -507,7 +512,7 @@ function finish() {
     const acc = Math.round(100 * clamp((3.2 - pick.d) / 2.8, 0, 1));
     hit(live[0], acc); fx.push({ t: 'ink', s: strokes, c: col.ok, life: 0.45 });
   } else {
-    run.combo = 0; hud(); fx.push({ t: 'ink', s: strokes, c: col.red, life: 0.45, shake: 1 }); tone(140, 0.12, 'square', 0.06); buzz(40);
+    run.combo = 0; lights.end(); hud(); fx.push({ t: 'ink', s: strokes, c: col.red, life: 0.45, shake: 1 }); tone(140, 0.12, 'square', 0.06); buzz(40);
     toast(top.d < THRESH ? `That looks like a ${SHAPES[top.k].name.toLowerCase()}, but none are falling` : 'Not sure what that was. Try again');
   }
   hud();
@@ -547,7 +552,7 @@ function hit(c, acc) {
   sfxHit(r.combo, grade); buzz(grade === 'Perfect' ? 25 : 12);
   if (c.pw) givePower(c.pw, x, y);
   if (r.combo === 5 || (r.combo >= 10 && r.combo % 10 === 0)) {
-    fx.push({ t: 'big', s: `${r.combo} combo`, c: col.sun, life: 1.1 }); sfxMilestone(); comboPulse = 1; flash(col.sun, 0.18); shake = Math.max(shake, 5);
+    fx.push({ t: 'big', s: `${r.combo} combo`, c: col.sun, life: 1.1 }); lights.burst(r.combo < 10 ? 6 : r.combo < 20 ? 10 : 14); sfxMilestone(); comboPulse = 1; flash(col.sun, 0.18); shake = Math.max(shake, 5);
   }
   if (!r.passed && r.ref > 0 && r.score > r.ref && !r.zen) { r.passed = true; fx.push({ t: 'big', s: 'New best', c: PCOL.gold, life: 1.2 }); burst(W / 2, hudH + 40, PCOL.gold, 30, 320); sfxMilestone(); }
   mission('clear', { k: c.k, grade }); mission('combo', { combo: r.combo }); checkAch();
@@ -570,7 +575,7 @@ function update(dt) {
     for (const c of cards) {
       if (c.dead) continue; c.y += sp * gdt;
       if (c.y + ch >= hitY) {
-        c.dead = 2; r.hist.push('m'); r.combo = 0; const x = laneX(c.lane) + cw / 2;
+        c.dead = 2; r.hist.push('m'); r.combo = 0; lights.end(); const x = laneX(c.lane) + cw / 2;
         if (r.shields > 0) { r.shields--; fx.push({ t: 'txt', x, y: hitY - 30, s: 'Shield!', c: PCOL.shield, life: 0.9 }); fx.push({ t: 'ring', x, y: hitY, c: PCOL.shield, life: 0.5, max: cw * 1.2 }); tone(660, 0.15, 'triangle', 0.1); }
         else {
           ev('shape_missed', { shape: c.k, level: r.level, lives_left: r.lives - (r.zen ? 0 : 1) }); buzz(120); sfxMiss(); shake = Math.max(shake, 9); flash(col.red, 0.28);
