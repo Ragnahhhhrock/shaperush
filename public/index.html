@@ -30,12 +30,12 @@
 
 :root{color-scheme:dark;--bg:#0b0618;--grid:#2a1a55;--ink:#f4f0ff;--card:#150c2e;--soft:#a79bd1;--red:#ff3ea5;--blue:#2ef2ff;--sun:#c6ff3d;--ok:#7dffb2;--gold:#ffd23d}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none}
 body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));pointer-events:none;font-size:18px}
 .hud b{font:400 22px "Audiowide",sans-serif;font-variant-numeric:tabular-nums}
 .hud .lives{letter-spacing:2px;color:var(--red);font-size:22px}

@@ -480,6 +480,9 @@ cv.addEventListener('pointerdown', (e) => { if (st !== 'play') return; e.prevent
 cv.addEventListener('pointermove', (e) => { if (!drawing) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const p of evs) drawing.push({ x: p.clientX, y: p.clientY }); });
 const up = () => { if (!drawing) return; drawing = null; clearTimeout(finTimer); finTimer = setTimeout(finish, 280); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+// Stop the browser reading a touch near the screen edge as a back/tab swipe, long-press menu or text selection.
+for (const t of ['touchstart', 'touchmove']) cv.addEventListener(t, (e) => { if (st === 'play') e.preventDefault(); }, { passive: false });
+for (const t of ['contextmenu', 'selectstart', 'dragstart']) cv.addEventListener(t, (e) => e.preventDefault());
 
 function finish() {
   const strokes = ink.filter((s) => s.length > 1); ink = []; if (!strokes.length || st !== 'play') return;
