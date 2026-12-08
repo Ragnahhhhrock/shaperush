@@ -12,7 +12,7 @@ Memorise a card of 1 to 3 shapes, watch it flip blank, then draw it from memory 
 
 - Lives in `public/recall/` with its own page, icons, manifest and share image. Has its own Sketchbook look (see DESIGN.md) and its own share image, so it can launch on a different day.
 - `judge.js` holds the shape library and judge (one-to-one point matching per shape). It also runs in Node.
-- Unlisted until its launch day: the page is `noindex`, not linked from Shape Rush and not in `sitemap.xml`. On launch day flip the robots meta in `recall/index.html` and add `/recall/` to the sitemap.
+- Indexable and listed in `sitemap.xml`.
 - No analytics ID yet. Game events go through `gtag` if a Google tag is added to the page.
 
 ## Features
