@@ -4,7 +4,7 @@
 <title>Shape Recall: memorise the shape, then draw it</title>
 <meta name="description" content="Shape Recall is a free mobile browser game. Memorise a card of shapes, watch it flip blank, then draw it from memory before time runs out. No download needed.">
 <link rel="canonical" href="https://shaperush.me/recall/">
-<meta name="theme-color" content="#0b0618">
+<meta name="theme-color" content="#f3ead4">
 <!-- LAUNCH DAY: change noindex to index,follow and add /recall/ to ../sitemap.xml -->
 <meta name="robots" content="noindex,nofollow">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Shape Recall">
@@ -19,52 +19,53 @@
 <meta name="twitter:image" content="https://shaperush.me/recall/og-image.png">
 <link rel="icon" href="/recall/favicon.ico" sizes="48x48"><link rel="icon" href="/recall/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/recall/apple-touch-icon.png"><link rel="manifest" href="/recall/site.webmanifest">
-<link rel="preload" href="/fonts/audiowide-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/caveat-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://shaperush.me/recall/#site","name":"Shape Recall","url":"https://shaperush.me/recall/"},{"@type":"VideoGame","name":"Shape Recall","url":"https://shaperush.me/recall/","description":"A free mobile browser game where you memorise a card of shapes, then draw it from memory before time runs out.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","genre":"Puzzle","inLanguage":"en","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://shaperush.me/recall/og-image.png"}]}</script>
 <style>
-@font-face{font-family:"Audiowide";font-display:swap;src:url(/fonts/audiowide-latin-400-normal.woff2) format("woff2")}
-@font-face{font-family:"Rajdhani";font-weight:500;font-display:swap;src:url(/fonts/rajdhani-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Rajdhani";font-weight:700;font-display:swap;src:url(/fonts/rajdhani-latin-700-normal.woff2) format("woff2")}
-:root{color-scheme:dark;--bg:#0b0618;--grid:#2a1a55;--ink:#f4f0ff;--card:#150c2e;--soft:#a79bd1;--red:#ff3ea5;--blue:#2ef2ff;--sun:#c6ff3d}
+@font-face{font-family:"Caveat";font-weight:700;font-display:swap;src:url(/fonts/caveat-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Patrick Hand";font-weight:400;font-display:swap;src:url(/fonts/patrick-hand-latin-400-normal.woff2) format("woff2")}
+:root{color-scheme:light;--bg:#f3ead4;--ink:#23211d;--card:#fffef8;--soft:#5c5648;--red:#c92f26;--blue:#2748b8;--green:#1f7a4a;--sun:#ffd84d;--pink:#ff8fb8;--grid:#cdbf9c;--rule:rgba(70,120,190,.3)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg) repeating-linear-gradient(transparent 0,transparent 31px,var(--rule) 31px,var(--rule) 32px);color:var(--ink);font:400 20px/1.35 "Patrick Hand","Comic Sans MS",cursive;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body::before{content:"";position:fixed;left:46px;top:0;bottom:0;width:2px;background:rgba(201,47,38,.45);pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
-.hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));pointer-events:none;font-size:18px}
-.hud b{font:400 22px "Audiowide",sans-serif;font-variant-numeric:tabular-nums}
-.hud .lives{letter-spacing:2px;color:var(--red);font-size:22px}
-.hud .sp{flex:1}.hud .combo{color:var(--sun)}
-.pbtn{pointer-events:auto;width:44px;height:44px;border-radius:10px;border:2px solid var(--blue);background:var(--card);color:var(--ink);font:400 16px "Audiowide",sans-serif;cursor:pointer}
-.ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(2px)}
+#cv{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;-webkit-touch-callout:none}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));pointer-events:none;font:700 26px/1 "Caveat",cursive}
+.hud b{font:700 34px/1 "Caveat",cursive;font-variant-numeric:tabular-nums}
+.hud .lives{letter-spacing:2px;color:var(--red);font-size:30px}
+.hud .sp{flex:1}.hud .combo{color:var(--green)}
+.pbtn{pointer-events:auto;width:44px;height:44px;border-radius:50% 46% 52% 48%;border:3px solid var(--ink);background:var(--card);color:var(--ink);font:700 20px/1 "Caveat",cursive;cursor:pointer}
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:rgba(243,234,212,.72);backdrop-filter:blur(2px)}
 .ov[hidden]{display:none}
-.panel{width:min(400px,100%);background:var(--card);border:2px solid var(--blue);border-radius:14px;box-shadow:6px 6px 0 var(--red);padding:26px 24px 24px;text-align:center}
-.panel h1{font:400 clamp(34px,10vw,48px)/1.05 "Audiowide",sans-serif;margin:0 0 6px}
-.panel h1 span{display:block;font-size:.45em;color:var(--soft);margin-top:6px;font-family:"Rajdhani",sans-serif}
-.panel ol{text-align:left;margin:14px 0 18px;padding-left:22px}.panel li{margin:4px 0}
-.go{width:100%;min-height:58px;border:2px solid var(--ink);border-radius:10px;background:var(--red);color:#0b0618;font:400 22px "Audiowide",sans-serif;cursor:pointer;box-shadow:4px 4px 0 var(--blue)}
-.go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--blue)}
+.panel{position:relative;width:min(400px,100%);background:var(--card) repeating-linear-gradient(transparent 0,transparent 30px,var(--rule) 30px,var(--rule) 31px);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.25),0 14px 28px rgba(60,40,10,.3);padding:34px 24px 24px;text-align:center;transform:rotate(-1deg)}
+.panel::before{content:"";position:absolute;left:50%;top:-13px;width:96px;height:26px;margin-left:-48px;background:rgba(220,200,120,.75);transform:rotate(-3deg)}
+.panel h1{font:700 clamp(46px,14vw,64px)/.95 "Caveat",cursive;margin:0 0 6px}
+.panel h1 span{display:block;font:400 22px "Patrick Hand",cursive;color:var(--soft);margin-top:6px}
+.panel ol{text-align:left;margin:14px 0 18px;padding-left:24px}.panel li{margin:6px 0}
+.go{width:100%;min-height:58px;border:3px solid var(--ink);border-radius:8px 20px 10px 18px/18px 10px 20px 8px;background:var(--sun);color:var(--ink);font:400 28px "Patrick Hand",cursive;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+.go:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
 .go:disabled{opacity:.4;cursor:default;box-shadow:none}
 .go:focus-visible,.pbtn:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-.go.alt{background:transparent;color:var(--ink);border-color:var(--blue);box-shadow:none;margin-top:12px;min-height:48px;font-size:18px}
+.go.alt{background:var(--card);margin-top:0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 18px}
-.stats div{border:2px solid var(--grid);border-radius:12px;padding:8px 4px}
-.stats b{display:block;font:400 22px "Audiowide",sans-serif}.stats small{color:var(--soft);font-size:14px}
-.best{color:var(--soft);margin:10px 0 0;font-size:16px}
-.badge{margin:14px 0 0;font-size:15px;color:var(--soft)}.badge .bimg{border:0;display:inline-block;margin-bottom:6px}.badge img{display:block;max-width:100%;height:auto}.badge a{color:var(--blue);text-decoration:none;border-bottom:1px solid var(--grid)}.badge a.bimg{border:0}
+.stats div{border:3px solid var(--ink);border-radius:10px 16px 12px 14px;background:var(--card);padding:6px 4px}
+.stats b{display:block;font:700 34px/1 "Caveat",cursive}.stats small{color:var(--soft);font-size:16px}
+.best{color:var(--soft);margin:12px 0 0;font-size:18px}
+.badge{margin:14px 0 0;font-size:16px;color:var(--soft)}.badge .bimg{border:0;display:inline-block;margin-bottom:6px}.badge img{display:block;max-width:100%;height:auto}.badge a{color:var(--blue);text-decoration:none;border-bottom:1px solid var(--grid)}.badge a.bimg{border:0}
 .ctl{position:fixed;left:0;right:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;gap:12px;justify-content:center;padding:0 20px}
 .ctl[hidden],.verdict[hidden]{display:none}
 .ctl .go{width:auto;flex:1;max-width:190px}
-.ctl .go.alt{margin-top:0;min-height:58px;font-size:20px}
-.verdict{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));width:min(400px,calc(100% - 32px));background:var(--card);border:2px solid var(--blue);border-radius:14px;box-shadow:6px 6px 0 var(--red);padding:16px 18px 18px;text-align:center}
-.verdict.pass{border-color:var(--sun)}.verdict.fail{border-color:var(--red)}
-.verdict h2{font:400 26px/1.1 "Audiowide",sans-serif;margin:0 0 4px}.verdict.pass h2{color:var(--sun)}.verdict.fail h2{color:var(--red)}
-.verdict p{margin:0 0 12px;color:var(--soft);font-size:18px}
-.verdict .go{min-height:52px;font-size:20px}
-.other{display:block;margin-top:12px;color:var(--blue);font-size:16px}
+.verdict{position:fixed;left:50%;transform:translateX(-50%) rotate(1.5deg);bottom:calc(18px + env(safe-area-inset-bottom));width:min(400px,calc(100% - 40px));background:#ffe66d;box-shadow:0 12px 20px rgba(60,40,10,.3);padding:20px 18px 18px;text-align:center}
+.verdict::before{content:"";position:absolute;left:50%;top:-12px;width:90px;height:24px;margin-left:-45px;background:rgba(220,200,120,.75);transform:rotate(-3deg)}
+.verdict.fail{background:#ffc9d4}
+.verdict h2{font:700 48px/1 "Caveat",cursive;margin:0 0 4px}.verdict.pass h2{color:var(--red)}
+.verdict p{margin:0 0 14px;font-size:21px}
+.verdict .go{min-height:54px;font-size:26px;background:var(--card)}
+.other{display:block;margin-top:12px;color:var(--blue);font-size:18px}
 </style></head><body>
 <noscript><p style="padding:24px">Shape Recall needs JavaScript. Turn it on to play.</p></noscript>
-<canvas id="cv" role="img" aria-label="Shape Recall game board. A card of shapes is shown, then flips blank. Draw the shapes from memory with your finger."></canvas>
+<canvas id="cv" role="img" aria-label="Shape Recall game board. An index card of shapes is shown, then flips blank. Draw the shapes from memory with your finger."></canvas>
 <div class="hud"><span class="lives" id="lives">♥♥♥</span><span>Round <b id="rnd">1</b></span><span class="sp"></span><span class="combo" id="combo"></span><b id="score">0</b><button class="pbtn" id="pause" aria-label="Pause">II</button></div>
 
 <div class="ctl" id="ctl" hidden><button class="go alt" id="clear">Clear</button><button class="go" id="done">Done</button></div>

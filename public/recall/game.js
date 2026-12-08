@@ -10,10 +10,11 @@ let W = 0, H = 0, DPR = 1; const col = {};
 
 /* colours come from the CSS tokens */
 const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
-function readCols() { for (const k of ['bg', 'ink', 'card', 'soft', 'red', 'blue', 'sun', 'grid']) { probe.style.color = `var(--${k})`; col[k] = getComputedStyle(probe).color; } }
+function readCols() { for (const k of ['bg', 'ink', 'card', 'soft', 'red', 'blue', 'green', 'sun', 'pink', 'grid', 'rule']) { probe.style.color = `var(--${k})`; col[k] = getComputedStyle(probe).color; } }
 function resize() { DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); readCols(); }
 addEventListener('resize', resize); resize();
-const partCol = i => [col.blue, col.red, col.sun][i % 3];
+const partCol = i => [col.blue, col.red, col.green][i % 3];
+const TILT = -0.0262; // the card rests 1.5 degrees off square, like a card dropped on a desk
 
 /* audio + haptics */
 let ac = null;
@@ -27,11 +28,19 @@ let round = 1, lives = 3, score = 0, combo = 0, passed = 0, accSum = 0, played =
 let card = null, ink = [], drawing = null, res = null, memT = 3, drawT = 8, fx = [];
 let best = 0; try { best = +localStorage.getItem('shaperecall-best') || 0; } catch (e) {}
 
-const geo = () => { const C = Math.max(180, Math.min(W - 32, 380, H - 64 - 190)); return { C, x: (W - C) / 2, y: 64 + Math.max(36, (H - 64 - 190 - C) / 2) }; };
+const geo = () => { const room = H - 64 - 78 - 210, C = Math.max(180, Math.min(W - 32, 380, room)); return { C, x: (W - C) / 2, y: 64 + 78 + Math.max(0, (room - C) / 2) }; };
 /* template space (0..100) to screen */
 const sx = (g, p) => [g.x + g.C * (.06 + .88 * p[0] / 100), g.y + g.C * (.06 + .88 * p[1] / 100)];
-const toT = e => { const g = geo(), x = Math.min(g.x + g.C, Math.max(g.x, e.clientX)), y = Math.min(g.y + g.C, Math.max(g.y, e.clientY)); return [((x - g.x) / g.C - .06) / .88 * 100, ((y - g.y) / g.C - .06) / .88 * 100]; };
+const untilt = e => { const g = geo(), cx = g.x + g.C / 2, cy = g.y + g.C / 2, dx = e.clientX - cx, dy = e.clientY - cy, c = Math.cos(-TILT), n = Math.sin(-TILT); return [dx * c - dy * n, dx * n + dy * c, g]; };
+const toT = e => { const [rx, ry, g] = untilt(e), h = g.C / 2, x = Math.min(h, Math.max(-h, rx)) + h, y = Math.min(h, Math.max(-h, ry)) + h; return [(x / g.C - .06) / .88 * 100, (y / g.C - .06) / .88 * 100]; };
 
+/* a hand-drawn look for the marker version: dense points pushed around by two slow waves */
+function wobble(st) {
+  const d = []; for (let i = 1; i < st.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1]) / 2)); for (let j = 0; j < n; j++) d.push([st[i - 1][0] + (st[i][0] - st[i - 1][0]) * j / n, st[i - 1][1] + (st[i][1] - st[i - 1][1]) * j / n]); }
+  d.push(st[st.length - 1]);
+  const f1 = 2 + Math.random() * 2, f2 = 6 + Math.random() * 3, p1 = Math.random() * 6.28, p2 = Math.random() * 6.28;
+  return d.map((p, i) => { const t = i / (d.length - 1) * 6.28; return [p[0] + .9 * Math.sin(f1 * t + p1) + .35 * Math.sin(f2 * t + p2), p[1] + .9 * Math.cos(f1 * t + p2) + .35 * Math.cos(f2 * t + p1)]; });
+}
 const shapesFor = r => (r < 4 ? 1 : r < 8 ? 2 : 3);
 const memTime = (n, r) => Math.max(1.6 + .9 * n, 3.4 + 1.1 * (n - 1) - .12 * r);
 const drawTime = (n, r) => Math.max(5 + 2 * n, 9 + 3 * (n - 1) - .25 * r);
@@ -60,6 +69,7 @@ function startRound() {
   const pool = Object.keys(SHAPES).filter(k => SHAPES[k].tier <= tier), keys = [];
   while (keys.length < n) keys.push(pool.splice(Math.random() * pool.length | 0, 1)[0]);
   card = buildCard(keys, Math.random() * 2 | 0);
+  card.rough = card.parts.map(pt => pt.strokes.map(wobble));
   memT = memTime(n, round); drawT = drawTime(n, round);
   ink = []; drawing = null; res = null; st = 'show'; ph = 0; hud(); setUI();
   ev('round_start', { game: 'recall', round, shapes: n });
@@ -115,7 +125,7 @@ function gameOver() {
 /* input */
 cv.addEventListener('pointerdown', e => {
   if (st !== 'draw' || paused) return;
-  const g = geo(); if (e.clientX < g.x || e.clientX > g.x + g.C || e.clientY < g.y || e.clientY > g.y + g.C) return;
+  const [rx, ry, g] = untilt(e); if (Math.abs(rx) > g.C / 2 || Math.abs(ry) > g.C / 2) return;
   e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = [toT(e)]; ink.push(drawing); setUI();
 });
 cv.addEventListener('pointermove', e => {
@@ -143,64 +153,75 @@ function update(dt) {
 }
 
 /* render */
+const FONT_H = '700 {n}px "Caveat",cursive', FONT_B = '{n}px "Patrick Hand",cursive';
+const font = (f, n) => f.replace('{n}', n);
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
 function strokePath(g, strokes) { for (const s of strokes) { ctx.beginPath(); s.forEach((p, i) => { const q = sx(g, p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); } }
+const PENCIL = '#2f2f33', PEN = 'c92f26';
 
-function drawCard(front, scaleX, outline) {
-  const g = geo(), C = g.C;
-  ctx.save(); ctx.translate(g.x + C / 2, g.y + C / 2); ctx.scale(Math.max(.001, scaleX), 1); ctx.translate(-g.x - C / 2, -g.y - C / 2);
-  ctx.fillStyle = col.card; rr(g.x, g.y, C, C, 6); ctx.fill();
-  ctx.lineWidth = 2.5; ctx.strokeStyle = outline; ctx.shadowColor = outline; ctx.shadowBlur = 14; ctx.stroke(); ctx.shadowBlur = 0;
-  ctx.fillStyle = outline; ctx.save(); rr(g.x, g.y, C, C, 6); ctx.clip(); ctx.fillRect(g.x, g.y, C, 6); ctx.restore();
-  if (front && card) {
-    ctx.lineWidth = Math.max(3, C * .017); ctx.lineCap = ctx.lineJoin = 'round';
-    card.parts.forEach((pt, i) => { ctx.strokeStyle = partCol(i); strokePath(g, pt.strokes); });
-  } else if (!front) {
-    ctx.strokeStyle = col.grid; ctx.lineWidth = 1.5; ctx.setLineDash([4, 8]);
-    ctx.beginPath(); ctx.moveTo(g.x + C / 2, g.y + 18); ctx.lineTo(g.x + C / 2, g.y + C - 12); ctx.moveTo(g.x + 12, g.y + C / 2); ctx.lineTo(g.x + C - 12, g.y + C / 2); ctx.stroke(); ctx.setLineDash([]);
-  }
-  ctx.restore();
+/* put the drawing context into the card's moving frame: lift, tilt and a squash that fakes the turn */
+function cardFrame(p) {
+  const g = geo(), s = Math.sin(Math.PI * p);
+  ctx.translate(g.x + g.C / 2, g.y + g.C / 2 - 26 * s); ctx.rotate(TILT + .0436 * s);
+  const k = 1 + .06 * s; ctx.scale(k, k * Math.max(.001, Math.abs(Math.cos(Math.PI * p)))); ctx.translate(-g.x - g.C / 2, -g.y - g.C / 2);
 }
+function shadow(p) {
+  const g = geo(), s = Math.sin(Math.PI * p), w = g.C * (.92 + .18 * s), cx = g.x + g.C / 2, cy = g.y + g.C + 14;
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(1, .09 - .03 * s);
+  const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, w / 2); gr.addColorStop(0, `rgba(59,47,20,${.4 - .18 * s})`); gr.addColorStop(1, 'rgba(59,47,20,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, w / 2, 0, 6.283); ctx.fill(); ctx.restore();
+}
+/* the paper itself, in card space */
+function paper(front) {
+  const g = geo(), C = g.C, k = C / 326;
+  ctx.save(); ctx.shadowColor = 'rgba(60,40,10,.3)'; ctx.shadowBlur = 16 * k; ctx.shadowOffsetY = 7 * k; ctx.fillStyle = col.card; rr(g.x, g.y, C, C, 4); ctx.fill(); ctx.restore();
+  ctx.save(); rr(g.x, g.y, C, C, 4); ctx.clip();
+  if (front) { ctx.strokeStyle = col.rule; ctx.lineWidth = 1; for (let y = g.y + 46 * k + 31 * k; y < g.y + C; y += 31 * k) { ctx.beginPath(); ctx.moveTo(g.x, y); ctx.lineTo(g.x + C, y); ctx.stroke(); } }
+  else { ctx.fillStyle = col.rule; for (let y = g.y + 12 * k; y < g.y + C; y += 24 * k) for (let x = g.x + 12 * k; x < g.x + C; x += 24 * k) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, 6.283); ctx.fill(); } }
+  ctx.fillStyle = col.red; ctx.globalAlpha = .7; ctx.fillRect(g.x, g.y + 44 * k, C, 2); ctx.globalAlpha = 1; ctx.restore();
+  ctx.fillStyle = col.soft; ctx.textAlign = 'left'; ctx.font = font(FONT_B, Math.max(15, 20 * k));
+  ctx.fillText(front ? `No. ${round} · ${card.keys.length} ${card.keys.length > 1 ? 'shapes' : 'shape'}` : 'Your turn', g.x + 16 * k, g.y + 31 * k);
+}
+function marker() {
+  const g = geo(); ctx.lineWidth = Math.max(5, g.C * .027); ctx.lineCap = ctx.lineJoin = 'round';
+  card.rough.forEach((sts, i) => { ctx.strokeStyle = partCol(i); strokePath(g, sts); });
+}
+function pencil(g, strokes) { ctx.strokeStyle = PENCIL; ctx.globalAlpha = .9; ctx.lineWidth = Math.max(3.5, g.C * .0138); ctx.lineCap = ctx.lineJoin = 'round'; strokePath(g, strokes); ctx.globalAlpha = 1; }
 function bar(frac, color, pulse) {
-  const g = geo(), y = g.y - 16;
-  ctx.fillStyle = col.grid; rr(g.x, y, g.C, 8, 4); ctx.fill();
-  if (frac > 0) { ctx.fillStyle = color; ctx.globalAlpha = pulse ? .55 + .45 * Math.sin(performance.now() / 70) : 1; rr(g.x, y, g.C * Math.min(1, frac), 8, 4); ctx.fill(); ctx.globalAlpha = 1; }
+  const g = geo(), y = g.y - 40, h = 18;
+  ctx.fillStyle = col.card; rr(g.x, y, g.C, h, 8); ctx.fill();
+  if (frac > 0) { ctx.save(); rr(g.x, y, g.C, h, 8); ctx.clip(); ctx.fillStyle = color; ctx.globalAlpha = pulse ? .6 + .4 * Math.sin(performance.now() / 70) : 1; ctx.fillRect(g.x, y, g.C * Math.min(1, frac), h); ctx.restore(); }
+  ctx.strokeStyle = col.ink; ctx.lineWidth = 3; rr(g.x, y, g.C, h, 8); ctx.stroke();
 }
-function label(txt, sub) {
-  const g = geo(); ctx.textAlign = 'center'; ctx.fillStyle = col.ink; ctx.font = '24px "Audiowide",sans-serif'; ctx.fillText(txt, W / 2, g.y - 32);
-  if (sub) { ctx.fillStyle = col.soft; ctx.font = '500 17px "Rajdhani",sans-serif'; ctx.fillText(sub, W / 2, g.y + g.C + 28); }
+function label(txt, sub, color) {
+  const g = geo(); ctx.textAlign = 'center'; ctx.fillStyle = color || col.ink; ctx.font = font(FONT_H, 46); ctx.fillText(txt, W / 2, g.y - 58);
+  if (sub) { ctx.fillStyle = col.soft; ctx.font = font(FONT_B, 21); ctx.fillText(sub, W / 2, g.y + g.C + 46); }
 }
+/* red-pen tick or cross, like a marked worksheet */
 function mark(g, cell, ok) {
-  const [cx, cy, S] = cell, p = sx(g, [cx + S - 2, cy + 2]), r = 10;
-  ctx.fillStyle = ok ? col.sun : col.red; ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 6.283); ctx.fill();
-  ctx.strokeStyle = col.bg; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath();
-  if (ok) { ctx.moveTo(p[0] - 4.5, p[1]); ctx.lineTo(p[0] - 1, p[1] + 3.5); ctx.lineTo(p[0] + 5, p[1] - 3.5); }
-  else { ctx.moveTo(p[0] - 4, p[1] - 4); ctx.lineTo(p[0] + 4, p[1] + 4); ctx.moveTo(p[0] + 4, p[1] - 4); ctx.lineTo(p[0] - 4, p[1] + 4); }
+  const [cx, cy, S] = cell, p = sx(g, [cx + S * .86, cy - 2]), u = Math.max(9, g.C * .04);
+  ctx.strokeStyle = '#' + PEN; ctx.lineWidth = Math.max(4, g.C * .02); ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath();
+  if (ok) { ctx.moveTo(p[0] - u, p[1]); ctx.lineTo(p[0] - u * .25, p[1] + u * .9); ctx.lineTo(p[0] + u * 1.2, p[1] - u * 1.1); }
+  else { ctx.moveTo(p[0] - u, p[1] - u); ctx.lineTo(p[0] + u, p[1] + u); ctx.moveTo(p[0] + u, p[1] - u); ctx.lineTo(p[0] - u, p[1] + u); }
   ctx.stroke();
 }
 function render() {
   ctx.clearRect(0, 0, W, H);
   if (st === 'menu' || st === 'over' || !card) return;
-  const g = geo();
-  if (st === 'show') {
-    drawCard(true, 1, col.blue); bar(1 - ph / memT, col.sun, memT - ph < 1);
-    label('Memorise', `Round ${round} · ${card.keys.length} ${card.keys.length > 1 ? 'shapes' : 'shape'}`);
-  } else if (st === 'flip' || st === 'reveal') {
-    const p = Math.min(1, ph / FLIP), front = st === 'flip' ? p < .5 : p >= .5;
-    drawCard(front, Math.abs(Math.cos(Math.PI * p)), front && st === 'reveal' ? (res.pass ? col.sun : col.red) : col.blue);
-    label(st === 'flip' ? 'Draw it' : verdictWord(res));
-  } else if (st === 'draw') {
-    drawCard(false, 1, col.blue); const frac = 1 - ph / drawT; bar(frac, col.red, drawT - ph < 2);
-    label('Draw it', `${card.keys.length > 1 ? 'Draw all ' + card.keys.length + ' shapes' : 'Draw the shape'} · ${Math.ceil(drawT - ph)}s`);
-    ctx.save(); rr(g.x, g.y, g.C, g.C, 6); ctx.clip(); ctx.strokeStyle = col.ink; ctx.lineWidth = Math.max(5, g.C * .02); ctx.lineCap = ctx.lineJoin = 'round'; strokePath(g, ink.filter(s => s.length > 1)); ctx.restore();
-  } else if (st === 'result') {
-    drawCard(true, 1, res.pass ? col.sun : col.red); bar(0, col.sun);
-    label(verdictWord(res), 'Your drawing is laid over the card');
-    ctx.save(); rr(g.x, g.y, g.C, g.C, 6); ctx.clip(); ctx.strokeStyle = col.ink; ctx.globalAlpha = .9; ctx.lineWidth = Math.max(4, g.C * .015); ctx.lineCap = ctx.lineJoin = 'round';
-    res.parts.forEach(p => strokePath(g, p.fitted || [])); ctx.restore(); ctx.globalAlpha = 1;
-    card.parts.forEach((pt, i) => mark(g, pt.cell, res.parts[i].pass));
-  }
-  for (const f of fx) { ctx.globalAlpha = Math.max(0, Math.min(1, f.life / .4)); ctx.fillStyle = f.c; ctx.font = '22px "Audiowide",sans-serif'; ctx.textAlign = 'center'; ctx.fillText(f.s, f.x, f.y); ctx.globalAlpha = 1; }
+  const g = geo(); let front = true, p = 0;
+  if (st === 'flip') { p = Math.min(1, ph / FLIP); front = p < .5; }
+  else if (st === 'reveal') { p = Math.min(1, ph / FLIP); front = p >= .5; }
+  else if (st === 'draw') front = false;
+  shadow(p);
+  ctx.save(); cardFrame(p); paper(front);
+  if (front) marker();
+  if (st === 'draw') { ctx.save(); rr(g.x, g.y, g.C, g.C, 4); ctx.clip(); pencil(g, ink.filter(s => s.length > 1)); ctx.restore(); }
+  if (st === 'result') { pencil(g, res.parts.flatMap(q => q.fitted || [])); card.parts.forEach((pt, i) => mark(g, pt.cell, res.parts[i].pass)); }
+  ctx.restore();
+  if (st === 'show') { bar(1 - ph / memT, col.sun, memT - ph < 1); label('Memorise!', `Round ${round}`); }
+  else if (st === 'flip') { bar(0, col.sun); label('Now draw it'); }
+  else if (st === 'draw') { bar(1 - ph / drawT, col.pink, drawT - ph < 2); label('Now draw it', `${card.keys.length > 1 ? 'Draw all ' + card.keys.length + ' shapes' : 'Draw the shape'} · ${Math.ceil(drawT - ph)}s`); }
+  else { bar(0, col.sun); label(verdictWord(res) + (res.pass ? '!' : ''), '', res.pass ? '#' + PEN : col.ink); }
 }
 requestAnimationFrame(frame);
 

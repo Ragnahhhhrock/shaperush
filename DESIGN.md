@@ -38,16 +38,10 @@ Hit line (4px magenta with glow), lane lines (2px lane colour), shape card, HUD 
 - Footer on content pages carries the "Part of 30 Products 30 Days" badge linking to https://30products30days.com.
 - New assets must use these tokens. If one is missing, extend this file first.
 
-## Shape Recall
-Shares every token and component above. Extra pieces: a flip card (scaleX flip, cyan border, lime when passed, magenta when failed), a countdown bar (lime to memorise, magenta to draw) and a verdict panel. Player ink is ink (#f4f0ff) laid over the original card.
-
-## Themes, trails and skins (unlockable with sparks)
-- Themes swap the eight core tokens at runtime (Neon rhythm is default and free). Sunset, Ice and Matrix are earned. Gold stays fixed in every theme.
-- Ink trails: Classic, Rainbow, Sparkle, Comet. Card skins: Solid, Glass, Pixel.
-- Every theme keeps bg dark and ink high contrast. Text on a coloured fill is always #0b0618.
-
-## Gameplay feedback
-- Perfect clears snap the shape to a glowing copy, add a ring burst and a short screen flash. Misses shake the screen and flash red.
-- The hit line pulses on every beat of the backing track. Level-ups, combos of 5, 10, 20 and so on, and a new personal best get a centred banner.
-- Power-up cards swap the 6px colour strip for a labelled header: x3 gold, slow, shield, x2, +life, blast. The weekly shape wears a "WEEKLY x3" header.
-- All flashes and shakes are skipped when prefers-reduced-motion is set.
+## Shape Recall (Sketchbook)
+Shape Recall has its own look, chosen from three directions: an index card on a ruled notebook page.
+- Paper #f3ead4 with blue rules and a red margin line, card #fffef8, ink #23211d, marker blue #2748b8, marker red #c92f26, marker green #1f7a4a, highlighter yellow #ffd84d and pink #ff8fb8.
+- Type: Caveat 700 for headings and numbers, Patrick Hand for body and buttons. Both are self-hosted in `/fonts`.
+- The card rests 1.5 degrees off square. Flip: it lifts, tilts and squashes on its horizontal axis, with a soft shadow that spreads.
+- The question card is drawn in wobbly marker, the player answers in pencil, the verdict is a red-pen tick or cross, and results sit on a yellow sticky note.
+- Buttons have hand-drawn corners and a 3px hard shadow.
