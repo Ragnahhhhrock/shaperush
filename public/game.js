@@ -391,7 +391,7 @@ const fallTime = (lv, zen, tuned) => (zen ? 7 : tuned ? T_FALL[Math.min(lv - 1, 
 let st = 'menu', cards = [], fx = [], ink = [], drawing = null, finTimer = 0, overTimer = 0, overReady = false;
 let run = null, lastMode = { id: 'endless' }, lastRun = null, token = null, sparkAcc = 0;
 let shake = 0, beatPulse = 0, flashA = 0, flashC = '#fff', comboPulse = 0;
-let t0menu = 0, menuNext = 0;
+let t0menu = 0, menuNext = 0, demo = null;
 const geo = () => { const cw = Math.min((W - 40) / 3, 118), ch = cw * 1.22, gap = Math.min(14, (W - cw * 3) / 4); return { cw, ch, gap, hitY: H * 0.8 }; };
 const laneX = (i) => { const { cw, gap } = geo(); return W / 2 + (i - 1) * (cw + gap) - cw / 2; };
 const multFor = (combo) => Math.min(5, 1 + Math.floor(combo / 5) * 0.5);
@@ -592,13 +592,70 @@ function update(dt) {
     if (st === 'play' && r.m.timed && r.gt >= r.m.timed) endRun('time');
     if (st === 'play' && SKIN_TRAIL() === 'sparkle' && drawing && drawing.length) { const p = drawing[drawing.length - 1]; if (Math.random() < 0.6) fx.push({ t: 'p', x: p.x, y: p.y, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, c: Math.random() < 0.5 ? col.sun : col.blue, life: 0.4 }); }
   } else if (st === 'menu') {
-    t0menu += dt; menuNext -= dt;
-    if (menuNext <= 0) { menuNext = 1.4; const free = [0, 1, 2].filter((l) => !cards.some((c) => c.lane === l && c.y < ch * 0.5)); if (free.length) cards.push({ k: SHAPE_KEYS[Math.random() * 12 | 0], lane: free[Math.random() * free.length | 0], y: -ch, dead: 0, pw: null }); }
-    for (const c of cards) c.y += H * 0.09 * dt; cards = cards.filter((c) => c.y < H);
+    t0menu += dt;
+    if (!reduce.matches) demoStep(dt);
+    else { // reduced motion: a few cards drift down, no hit line, no drawing
+      menuNext -= dt;
+      if (menuNext <= 0) { menuNext = 1.4; const free = [0, 1, 2].filter((l) => !cards.some((c) => c.lane === l && c.y < ch * 0.5)); if (free.length) cards.push({ k: SHAPE_KEYS[Math.random() * 12 | 0], lane: free[Math.random() * free.length | 0], y: -ch, dead: 0, pw: null }); }
+      for (const c of cards) c.y += H * 0.09 * dt; cards = cards.filter((c) => c.y < H);
+    }
   }
   cards = cards.filter((c) => !c.dead);
   for (const f of fx) { f.life -= dt; if (f.t === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 400 * dt; } if (f.t === 'txt') f.y -= 40 * dt; }
   fx = fx.filter((f) => f.life > 0);
+}
+/* ---------- menu demo: a silent ghost player clears falling cards behind the menu ---------- */
+const demoReset = () => { demo = { t: 0, next: 0.3, wait: 0.9, n: 0, g: null }; cards = []; fx = []; ink = []; };
+function ghostPath(k) { // the card's own shape, resampled and wobbled like a hand
+  const s = clamp(W * 0.46, 120, 200), ox = W / 2 - s / 2 + (Math.random() - 0.5) * W * 0.16, oy = H * 0.47 - s / 2 + (Math.random() - 0.5) * H * 0.08;
+  const sk = 0.92 + Math.random() * 0.16, ph = Math.random() * 9, ph2 = Math.random() * 9;
+  return SHAPES[k].s.map((stk) => {
+    const out = [];
+    for (let i = 1; i < stk.length; i++) { const a = stk[i - 1], b = stk[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.5)); for (let j = out.length && 1; j <= n; j++) out.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); }
+    return out.map((p, i) => ({ x: ox + (p[0] - 50) * sk * s / 100 + s / 2 + Math.sin(i * 0.45 + ph) * 1.6, y: oy + (p[1] - 50) * sk * s / 100 + s / 2 + Math.sin(i * 0.31 + ph2) * 1.6 }));
+  });
+}
+function demoStep(dt) {
+  if (!demo) demoReset();
+  const D = demo, { ch, hitY, cw } = geo(); D.t += dt; D.next -= dt;
+  if (D.next <= 0) {
+    D.next = 1.0 + Math.random() * 0.9;
+    const free = [0, 1, 2].filter((l) => !cards.some((c) => c.lane === l && c.y < ch * 0.4));
+    if (free.length) { const pool = poolFor(D.n < 3 ? 1 : D.n < 7 ? 3 : 5); D.n++; cards.push({ k: pool[Math.random() * pool.length | 0], lane: free[Math.random() * free.length | 0], y: -ch, dead: 0, pw: Math.random() < 0.12 ? 'gold' : null }); }
+  }
+  const sp = (hitY + ch) / 4.6;
+  for (const c of cards) {
+    if (c.dead) continue; c.y += sp * dt;
+    if (c.y + ch >= hitY) { c.dead = 2; D.combo = 0; burst(laneX(c.lane) + cw / 2, hitY, col.red, 10); } // only if the ghost was too slow
+  }
+  if (!D.g) {
+    D.wait -= dt;
+    const c = D.wait <= 0 && cards.filter((x) => !x.dead && !x.tg && x.y > H * 0.06).sort((a, b) => b.y - a.y)[0];
+    if (c) { c.tg = 1; const paths = ghostPath(c.k), tot = paths.reduce((a, p) => a + p.length, 0); D.g = { c, paths, tot, shown: 0, t: 0, dur: 0.55 + Math.min(0.5, tot / 160), hold: 0.28, cur: null, si: 0, pi: 0 }; }
+    return;
+  }
+  const g = D.g; g.t += dt;
+  const want = Math.min(g.tot, Math.floor(g.tot * g.t / g.dur));
+  while (g.shown < want) {
+    const path = g.paths[g.si]; if (!path) break;
+    if (!g.cur) { g.cur = []; ink.push(g.cur); }
+    g.cur.push(path[g.pi++]); g.shown++;
+    if (g.pi >= path.length) { g.si++; g.pi = 0; g.cur = null; }
+  }
+  if (g.shown >= g.tot) {
+    g.hold -= dt;
+    if (g.hold <= 0) {
+      const c = g.c, x = laneX(c.lane) + cw / 2, y = c.y + ch / 2, sh = col[SHAPES[c.k].c], perfect = Math.random() < 0.7;
+      if (!c.dead) {
+        c.dead = 1; D.combo = (D.combo || 0) + 1; burst(x, y, sh, perfect ? 26 : 16);
+        fx.push({ t: 'txt', x, y, s: perfect ? 'Perfect' : 'Great', c: perfect ? col.sun : col.ink, life: 0.9 });
+        if (perfect) { fx.push({ t: 'snap', k: c.k, x: x - cw * 0.31, y: c.y + ch * 0.16, s: cw * 0.62, c: sh, life: 0.55 }); fx.push({ t: 'ring', x, y, c: sh, life: 0.45, max: cw * 1.1 }); }
+        if (c.pw === 'gold') fx.push({ t: 'txt', x, y: y - 26, s: 'X3 GOLD', c: PCOL.gold, life: 1.1 });
+      }
+      fx.push({ t: 'ink', s: ink.filter((s) => s.length > 1), c: col.ok, life: 0.45 }); ink = [];
+      D.g = null; D.wait = 0.15 + Math.random() * 0.35;
+    }
+  }
 }
 const SKIN_TRAIL = () => S.eq.trail;
 
@@ -638,12 +695,12 @@ function render() {
   ctx.save();
   if (shake > 0 && !reduce.matches) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
   // scrolling grid for motion
-  const playing = st === 'play'; const off = playing ? (run.gt * 120) % 80 : (t0menu * 20) % 80;
+  const playing = st === 'play'; const off = playing ? (run.gt * 120) % 80 : demo && st === 'menu' ? (demo.t * 120) % 80 : (t0menu * 20) % 80;
   ctx.strokeStyle = col.grid; ctx.lineWidth = 1; ctx.globalAlpha = 0.25 + beatPulse * 0.15;
   for (let y = off - 80; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.lineWidth = 2;
   for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(W / 2 + sgn * (cw * 0.5 + gap * 0.5), 0); ctx.lineTo(W / 2 + sgn * (cw * 0.5 + gap * 0.5), H); ctx.stroke(); }
-  if (st !== 'menu') {
+  if (st !== 'menu' || (demo && !reduce.matches)) {
     ctx.fillStyle = col.red; ctx.globalAlpha = 0.1 + beatPulse * 0.08; ctx.fillRect(0, hitY, W, H - hitY); ctx.globalAlpha = 1;
     ctx.strokeStyle = col.red; ctx.lineWidth = 4 + beatPulse * 3; ctx.shadowColor = col.red; ctx.shadowBlur = 14 + beatPulse * 18; ctx.beginPath(); ctx.moveTo(0, hitY); ctx.lineTo(W, hitY); ctx.stroke(); ctx.shadowBlur = 0;
     ctx.fillStyle = col.red; ctx.font = '16px "Rajdhani",sans-serif'; ctx.textAlign = 'left'; ctx.fillText('draw before cards reach the line', 12, hitY + 20);
@@ -830,7 +887,7 @@ function renderMenu() {
   $('how').hidden = S.totals.games >= 3;
   $('bestM').textContent = S.best ? `Best: ${fmt(S.best)}` : 'Tip: draw big and in one go';
 }
-const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals', 'style']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
+const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals', 'style']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
 $('play').onclick = () => start('endless');
 $('dailyBtn').onclick = () => start('daily');
 $('zenBtn').onclick = () => start('zen');
