@@ -343,7 +343,7 @@ function checkAch() {
   updateDots();
 }
 const missionsLeft = () => { ensureMissions(); return S.missions.list.filter((m) => !m.done).length; };
-function updateDots() { $('goalDot').hidden = !(missionsLeft() > 0 && localDay() !== S.lastDay); }
+function updateDots() {}
 
 /* ---------- toast ---------- */
 let toastT = 0, toastQ = [];
@@ -419,7 +419,7 @@ function start(id, opts) {
   };
   cards = []; fx = []; ink = []; st = 'play'; shake = 0; flashA = 0; sparkAcc = 0;
   clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true;
-  for (const o of ['menu', 'over', 'paused', 'hs', 'goals']) $(o).hidden = true;
+  for (const o of ['menu', 'over', 'paused', 'hs']) $(o).hidden = true;
   $('hud').hidden = false; resize();
   token = null;
   if (m.server) fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: m.server }) }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.token) token = j.token; }).catch(() => {});
@@ -815,14 +815,6 @@ $('subbtn').onclick = async () => {
 };
 
 /* ---------- goals + style panels ---------- */
-function openGoals() {
-  ensureMissions(); const ml = $('mList'); ml.textContent = '';
-  for (const m of S.missions.list) { const def = MISSIONS.find((x) => x.id === m.id); ml.append(h('div', { class: 'item' + (m.done ? ' done' : '') }, h('div', { class: 't' }, h('b', {}, def.t), h('small', {}, m.done ? 'Done. +50 sparks' : `${fmt(m.prog)} of ${fmt(def.goal)} · 50 sparks`), h('div', { class: 'bar' }, h('i', { style: `width:${Math.round(100 * m.prog / def.goal)}%` }))))); }
-  const al = $('aList'); al.textContent = '';
-  for (const a of ACH) { const got = S.ach[a.id]; al.append(h('div', { class: 'item' + (got ? ' done' : '') }, h('div', { class: 't' }, h('b', {}, (got ? '✓ ' : '') + a.n), h('small', {}, a.d + (got ? '' : ' · 100 sparks'))))); }
-  $('goals').hidden = false; ev('goals_view');
-}
-$('goalsBtn').onclick = openGoals; $('goalsX').onclick = () => { $('goals').hidden = true; };
 
 /* ---------- sharing ---------- */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -887,7 +879,7 @@ function renderMenu() {
   $('how').hidden = S.totals.games >= 3; howStart();
   $('bestM').textContent = S.best ? `Best: ${fmt(S.best)}` : 'Tip: draw big and in one go';
 }
-const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
+const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
 $('play').onclick = () => start('endless');
 $('again').onclick = () => start(lastMode.id, lastMode.opts);
 $('menuBtn').onclick = goMenu;
