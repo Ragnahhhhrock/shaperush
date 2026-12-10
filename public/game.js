@@ -782,7 +782,6 @@ function drawHud() {
 }
 
 /* ---------- boards ---------- */
-let hsTab = 'all', hsMe = null;
 function renderScores(list, meName, meScore) {
   const tb = $('hsb'); tb.textContent = ''; let marked = false;
   for (const r of list) {
@@ -793,15 +792,12 @@ function renderScores(list, meName, meScore) {
 }
 function copyText(txt) { try { navigator.clipboard.writeText(txt); toast('Copied. Paste it anywhere.', true); } catch (e) { toast("Couldn't copy"); } }
 async function openBoards(tab, meName, meScore, preset) {
-  hsTab = tab || hsTab; $('hs').hidden = false;
-  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === hsTab)));
+  $('hs').hidden = false;
   if (preset) { renderScores(preset, meName, meScore); $('hsm').textContent = ''; return; }
   $('hsm').textContent = 'Loading…';
-  const want = hsTab, url = want === 'week' ? '/api/scores?range=week' : '/api/scores';
-  try { const r = await fetch(url); if (!r.ok) throw 0; const j = await r.json(); if (want !== hsTab) return; renderScores(j.scores, S.name, null); $('hsm').textContent = ''; }
-  catch (e) { if (want !== hsTab) return; $('hsb').textContent = ''; $('hsm').textContent = "Couldn't load scores. Try again."; }
+  try { const r = await fetch('/api/scores'); if (!r.ok) throw 0; const j = await r.json(); renderScores(j.scores, S.name, null); $('hsm').textContent = ''; }
+  catch (e) { $('hsb').textContent = ''; $('hsm').textContent = "Couldn't load scores. Try again."; }
 }
-document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { ev('boards_tab', { tab: b.dataset.tab }); openBoards(b.dataset.tab); }));
 $('hsbtn').onclick = () => { ev('high_scores_view', { from: 'menu' }); openBoards('all'); };
 $('hsbtn2').onclick = () => { ev('high_scores_view', { from: 'game_over' }); openBoards('all'); };
 $('hsx').onclick = () => { $('hs').hidden = true; };
@@ -814,7 +810,7 @@ $('subbtn').onclick = async () => {
     const r = await fetch('/api/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json();
     if (!r.ok) { $('subm').textContent = j.error || "Couldn't submit this score."; $('subbtn').disabled = r.status === 409 || r.status === 422; return; }
     S.name = j.name; save(); ev('post_score', { score: lastRun.score, level: lastRun.level, cleared: lastRun.cleared, mode: j.mode }); token = null; $('sub').hidden = true;
-    hsTab = j.mode === 'daily' ? 'daily' : 'all'; openBoards(hsTab, j.name, lastRun.score, j.scores); $('hsm').textContent = `You're #${j.rank}`;
+    openBoards('all', j.name, lastRun.score, j.scores); $('hsm').textContent = `You're #${j.rank}`;
   } catch (e) { $('subm').textContent = "Couldn't reach the scoreboard. Try again."; $('subbtn').disabled = false; }
 };
 

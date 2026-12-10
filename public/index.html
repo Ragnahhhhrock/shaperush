@@ -123,7 +123,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <div class="chips"><span class="chip" id="chStreak"></span><span class="chip" id="chSparks"></span></div>
 <p class="note" id="chal" hidden></p>
 <button class="go" id="play">Play</button>
-<div class="grid2"><button class="go alt" id="goalsBtn">Goals<i class="dot" id="goalDot" hidden></i></button><button class="go alt" id="hsbtn">Boards</button></div>
+<div class="grid2"><button class="go alt" id="goalsBtn">Goals<i class="dot" id="goalDot" hidden></i></button><button class="go alt" id="hsbtn">High scores</button></div>
 <p class="note gold" id="weekly"></p>
 <div class="how" id="how"><canvas id="howCv" role="img" aria-label="Demo: a shape card slides down toward the hit line while a finger draws the same shape anywhere on the screen. The card clears in a burst. If a card crosses the line you lose a heart, and three lost hearts ends the game."></canvas></div>
 <a class="coffee" href="https://buy.stripe.com/cNi28j0LL2pL6p2gTaaAw0i" rel="noopener" target="_blank">Buy me a coffee · $5</a>
@@ -140,13 +140,12 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <p class="note" id="near"></p>
 <button class="go" id="again">Play again</button>
 <div id="sub" hidden><input id="nm" maxlength="12" placeholder="Your name" autocomplete="nickname" aria-label="Your name"><button class="go alt sm" id="subbtn">Submit score</button><p class="best" id="subm" role="status"></p></div>
-<div class="grid2"><button class="go alt" id="shareBtn">Share result</button><button class="go alt" id="chalBtn">Challenge a friend</button><button class="go alt" id="hsbtn2">Boards</button><button class="go alt" id="menuBtn">Menu</button></div>
+<div class="grid2"><button class="go alt" id="shareBtn">Share result</button><button class="go alt" id="chalBtn">Challenge a friend</button><button class="go alt" id="hsbtn2">High scores</button><button class="go alt" id="menuBtn">Menu</button></div>
 <a class="coffee" href="https://buy.stripe.com/cNi28j0LL2pL6p2gTaaAw0i" rel="noopener" target="_blank">Buy me a coffee · $5</a>
 <p class="best" id="bestO"></p>
 </div></div>
 
-<div class="ov" id="hs" hidden><div class="panel"><h1>Boards</h1>
-<div class="tabs" role="tablist" aria-label="Leaderboards"><button class="tab" role="tab" data-tab="week">Weekly</button><button class="tab" role="tab" data-tab="all">All-time</button></div>
+<div class="ov" id="hs" hidden><div class="panel"><h1>High scores<span>All time</span></h1>
 <div class="hswrap"><table class="hs"><thead><tr><th>#</th><th>Name</th><th>Level</th><th>Score</th></tr></thead><tbody id="hsb"></tbody></table></div><p class="best" id="hsm" role="status"></p><button class="go" id="hsx">Close</button></div></div>
 
 <div class="ov" id="goals" hidden><div class="panel"><h1>Goals</h1>
