@@ -43,8 +43,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 .hud[hidden]{display:none}
 .pbtn{pointer-events:auto;width:44px;height:44px;border-radius:10px;border:2px solid var(--blue);background:var(--card);color:var(--ink);font:400 16px "Audiowide",sans-serif;cursor:pointer}
 .pbtn.off{opacity:.45;text-decoration:line-through}
-.dock{position:fixed;z-index:6;right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:8px}
-.dock .pbtn{touch-action:manipulation;font-size:20px;line-height:1}
+#music{touch-action:manipulation;font-size:20px;line-height:1}
 .ov{position:fixed;inset:0;display:grid;place-items:center;padding:16px 16px 72px;background:color-mix(in srgb,var(--bg) 55%,transparent);backdrop-filter:blur(2px);overflow:auto}
 .ov[hidden]{display:none}
 #menu{background:color-mix(in srgb,var(--bg) 20%,transparent);backdrop-filter:none}
@@ -114,9 +113,9 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <noscript><p style="padding:24px">Shape Rush needs JavaScript. Turn it on to play.</p></noscript>
 <img src="https://sea.marcusholmes.me/p/ppvufxdc.gif" referrerpolicy="no-referrer-when-downgrade" width="1" height="1" alt="" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
 <canvas id="cv" role="img" aria-label="Shape Rush game board. Draw the falling shapes with your finger."></canvas>
-<div class="hud" id="hud" hidden><span class="lives" id="lives">♥♥♥</span><span>Lvl <b id="lvl">1</b></span><span class="sp"></span><b id="score">0</b><button class="pbtn" id="pause" aria-label="Pause">II</button></div>
+<div class="hud" id="hud" hidden><span class="lives" id="lives">♥♥♥</span><span>Lvl <b id="lvl">1</b></span><span class="sp"></span><b id="score">0</b><button class="pbtn" id="music" aria-label="Music on or off" aria-pressed="true" title="Music">♫</button><button class="pbtn" id="pause" aria-label="Pause">II</button></div>
 <div class="toast" id="toast" role="status"></div>
-<div class="dock"><button class="pbtn" id="music" aria-label="Music on or off" aria-pressed="true" title="Music">♫</button></div>
+
 
 <div class="ov" id="menu"><div class="panel">
 <h1>Shape Rush<span>Draw it before it lands</span></h1>

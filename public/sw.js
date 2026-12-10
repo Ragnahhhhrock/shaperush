@@ -1,4 +1,4 @@
-const CACHE = 'shaperush-v13';
+const CACHE = 'shaperush-v14';
 const SHELL = ['/', '/game.js', '/site.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg', '/badge.svg',
   '/fonts/audiowide-latin-400-normal.woff2', '/fonts/rajdhani-latin-500-normal.woff2', '/fonts/rajdhani-latin-700-normal.woff2', '/lightmap.json'];
 
