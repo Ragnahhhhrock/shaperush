@@ -132,7 +132,7 @@ function initAudio() {
   if (!ac) {
     try {
       ac = new (window.AudioContext || window.webkitAudioContext)();
-      master = ac.createGain(); master.gain.value = S.muted ? 0 : 1; master.connect(ac.destination);
+      master = ac.createGain(); master.gain.value = 1; master.connect(ac.destination);
     } catch (e) { ac = null; }
   } else if (ac.state === 'suspended') ac.resume();
 }
@@ -889,11 +889,9 @@ $('resume').onclick = () => { st = 'play'; $('paused').hidden = true; last = per
 $('restart').onclick = () => { $('paused').hidden = true; start(lastMode.id, lastMode.opts); };
 $('quit').onclick = () => { $('paused').hidden = true; if (run.zen && run.cleared) { st = 'play'; endRun('quit'); } else goMenu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-$('mute').onclick = () => { S.muted = !S.muted; if (master) master.gain.value = S.muted ? 0 : 1; syncDock(); save(); };
 $('music').onclick = () => { S.musicOff = !S.musicOff; music.mute(S.musicOff); syncDock(); save(); ev('music_toggle', { on: S.musicOff ? 0 : 1 }); };
 $('lights').onclick = () => { S.lightsOff = !S.lightsOff; syncDock(); save(); ev('lights_toggle', { on: S.lightsOff ? 0 : 1 }); };
 function syncDock() {
-  $('mute').classList.toggle('off', S.muted);
   for (const [id, off] of [['music', S.musicOff], ['lights', S.lightsOff]]) { const b = $(id); b.classList.toggle('off', off); b.setAttribute('aria-pressed', String(!off)); }
 }
 // start fetching the track on the first touch so it is ready by the time Play is pressed
