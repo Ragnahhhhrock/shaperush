@@ -205,7 +205,7 @@ const lights = {
   // the full show plays when a streak milestone lands; between streaks the lights stay a faint glow
   burst(secs) { this.showT = Math.max(this.showT, secs); if (this.active && this.kickOk(this.tt)) this.flash(this.tt, 0.26, col.sun); },
   end() { this.showT = 0; },
-  get active() { return !S.lightsOff && !reduce.matches && LM && music.on; },
+  get active() { return !reduce.matches && LM && music.on; },
   update(dt, now) {
     this.showT = Math.max(0, this.showT - dt); this.showK += ((this.showT > 0 ? 1 : 0) - this.showK) * Math.min(1, dt * (this.showT > 0 ? 8 : 1.6)); if (this.showK < 0.01) this.showK = 0;
     this.strobe = Math.max(0, this.strobe - dt * 8); this.kickE = Math.max(0, this.kickE - dt * 4); this.snareE = Math.max(0, this.snareE - dt * 5);
@@ -832,9 +832,8 @@ $('restart').onclick = () => { $('paused').hidden = true; start(lastMode.id, las
 $('quit').onclick = () => { $('paused').hidden = true; if (run.zen && run.cleared) { st = 'play'; endRun('quit'); } else goMenu(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 $('music').onclick = () => { S.musicOff = !S.musicOff; music.mute(S.musicOff); syncDock(); save(); ev('music_toggle', { on: S.musicOff ? 0 : 1 }); };
-$('lights').onclick = () => { S.lightsOff = !S.lightsOff; syncDock(); save(); ev('lights_toggle', { on: S.lightsOff ? 0 : 1 }); };
 function syncDock() {
-  for (const [id, off] of [['music', S.musicOff], ['lights', S.lightsOff]]) { const b = $(id); b.classList.toggle('off', off); b.setAttribute('aria-pressed', String(!off)); }
+  for (const [id, off] of [['music', S.musicOff]]) { const b = $(id); b.classList.toggle('off', off); b.setAttribute('aria-pressed', String(!off)); }
 }
 // start fetching the track on the first touch so it is ready by the time Play is pressed
 addEventListener('pointerdown', () => music.warm(), { once: true, capture: true });
