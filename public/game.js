@@ -657,6 +657,52 @@ function demoStep(dt) {
     }
   }
 }
+/* ---------- menu how-to: a looping mini demo replaces the written instructions ---------- */
+const hv = $('howCv'), hx = hv.getContext('2d'), HOW_K = ['circle', 'triangle', 'star', 'heart', 'zigzag', 'square'], HOW_T = 3.8, howDense = {};
+let howRaf = 0, howT0 = 0;
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const strokesFor = (k) => howDense[k] || (howDense[k] = SHAPES[k].s.map((stk) => { const out = []; for (let i = 1; i < stk.length; i++) { const a = stk[i - 1], b = stk[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2)); for (let j = out.length && 1; j <= n; j++) out.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); } return out; }));
+function howDraw(t) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = hv.clientWidth, h = hv.clientHeight; if (!w || !h) return;
+  if (hv.width !== Math.round(w * dpr) || hv.height !== Math.round(h * dpr)) { hv.width = Math.round(w * dpr); hv.height = Math.round(h * dpr); }
+  const g = hx, i = Math.floor(t / HOW_T), p = t % HOW_T, k = HOW_K[i % HOW_K.length], c = css('--' + SHAPES[k].c), ease = (x) => x * x * (3 - 2 * x), q = (x) => clamp(x, 0, 1);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = g.lineJoin = 'round';
+  const lx = w * 0.07, lw = w * 0.3, hitY = h * 0.76, cs = Math.min(lw - 12, h * 0.46), ch = cs * 1.08, cx = lx + (lw - cs) / 2;
+  g.fillStyle = 'rgba(42,26,85,.35)'; g.fillRect(lx, 0, lw, hitY + 4);
+  g.strokeStyle = css('--red'); g.shadowColor = css('--red'); g.shadowBlur = 10; g.lineWidth = 3; g.beginPath(); g.moveTo(lx - 4, hitY + 4); g.lineTo(lx + lw + 4, hitY + 4); g.stroke(); g.shadowBlur = 0;
+  const cy = -ch * 0.6 + (hitY - ch - 6 + ch * 0.6) * q(p / 2.6), cleared = p >= 2.6;
+  if (!cleared) { // the falling card
+    g.fillStyle = css('--card'); g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.roundRect(cx, cy, cs, ch, 10); g.fill(); g.stroke();
+    g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 8; g.lineWidth = 3; g.beginPath();
+    for (const stk of SHAPES[k].s) stk.forEach((pt, j) => { const px = cx + cs * 0.16 + pt[0] / 100 * cs * 0.68, py = cy + cs * 0.1 + pt[1] / 100 * cs * 0.68; j ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); g.shadowBlur = 0;
+    g.fillStyle = css('--soft'); g.font = `500 ${Math.round(cs * 0.15)}px Rajdhani,sans-serif`; g.textAlign = 'center'; g.fillText(SHAPES[k].name, cx + cs / 2, cy + ch - ch * 0.07);
+  }
+  const ds = Math.min(w * 0.5, h * 0.66), dx = w * 0.43 + (w * 0.52 - ds) / 2, dy = h * 0.06; // draw area
+  g.strokeStyle = css('--grid'); g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.roundRect(dx - 8, dy - 4, ds + 16, ds + 8, 12); g.stroke(); g.setLineDash([]);
+  const prog = ease(q((p - 0.5) / 1.5)), fade = 1 - q((p - 2.7) / 0.4), strokes = strokesFor(k), tot = strokes.reduce((a, s) => a + s.length, 0), want = Math.floor(tot * prog);
+  if (p < 0.5) { g.fillStyle = css('--soft'); g.globalAlpha = 0.7; g.font = `500 ${Math.round(h * 0.1)}px Rajdhani,sans-serif`; g.textAlign = 'center'; g.fillText('draw here', dx + ds / 2, dy + ds / 2); g.globalAlpha = 1; }
+  let shown = 0, tip = null; g.globalAlpha = fade; g.strokeStyle = p >= 2.3 ? css('--ok') : css('--blue'); g.shadowColor = g.strokeStyle; g.shadowBlur = 10; g.lineWidth = 4;
+  for (const stk of strokes) { if (shown >= want) break; g.beginPath(); stk.forEach((pt, j) => { if (shown + j > want) return; const px = dx + pt[0] / 100 * ds, py = dy + pt[1] / 100 * ds; j ? g.lineTo(px, py) : g.moveTo(px, py); tip = [px, py]; }); g.stroke(); shown += stk.length; }
+  g.shadowBlur = 0;
+  if (tip && prog < 1) { g.fillStyle = 'rgba(244,240,255,.85)'; g.beginPath(); g.arc(tip[0], tip[1], 9, 0, 7); g.fill(); g.strokeStyle = css('--ink'); g.lineWidth = 2; g.beginPath(); g.arc(tip[0], tip[1], 14, 0, 7); g.stroke(); } // finger
+  g.globalAlpha = 1;
+  if (cleared) { // burst, ring and score text where the card was
+    const b = p - 2.6, bx = cx + cs / 2, by = hitY - ch / 2 - 6; g.globalAlpha = 1 - q(b / 0.7); g.fillStyle = c;
+    for (let n = 0; n < 16; n++) { const a = n / 16 * 6.283 + (n % 2) * 0.2, d = (18 + (n % 3) * 9) * (1 + b * 4); g.beginPath(); g.arc(bx + Math.cos(a) * d, by + Math.sin(a) * d, 3, 0, 7); g.fill(); }
+    g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.arc(bx, by, cs * 0.3 + b * cs * 0.9, 0, 7); g.stroke();
+    g.globalAlpha = 1 - q((b - 0.3) / 0.6); g.fillStyle = css('--sun'); g.font = `400 ${Math.round(h * 0.11)}px Audiowide,sans-serif`; g.textAlign = 'center'; g.fillText('Perfect', bx, by - b * 30); g.globalAlpha = 1;
+  }
+  g.fillStyle = css('--soft'); g.font = `500 ${Math.round(Math.min(17, w * 0.047))}px Rajdhani,sans-serif`; g.textAlign = 'center';
+  g.fillText(p < 0.5 ? 'Cards fall toward the line' : p < 2.3 ? 'Draw the shape anywhere' : 'Cleared! Miss 3 and it\'s game over', w / 2, h - 8);
+}
+function howLoop(now) { howRaf = 0; if ($('menu').hidden || $('how').hidden || document.hidden) return; howDraw(Math.max(0, now - howT0) / 1000); howRaf = requestAnimationFrame(howLoop); }
+function howStart() {
+  if ($('how').hidden || $('menu').hidden) return;
+  if (reduce.matches) { howDraw(2.2); return; } // one still frame for reduced motion
+  if (!howRaf) { howT0 = performance.now(); howRaf = requestAnimationFrame(howLoop); }
+}
+document.addEventListener('visibilitychange', howStart);
+addEventListener('resize', () => { if (reduce.matches) howDraw(2.2); });
 const SKIN_TRAIL = () => S.eq.trail;
 
 function shapePath(k, x, y, s) { ctx.beginPath(); for (const stk of SHAPES[k].s) stk.forEach((p, i) => { const px = x + p[0] / 100 * s, py = y + p[1] / 100 * s; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); }
@@ -844,7 +890,7 @@ function renderMenu() {
   const cs = $('chStreak'); cs.textContent = s > 0 ? `${s}-day streak${atRisk ? ' at risk' : ''}` : ''; cs.className = 'chip' + (atRisk ? ' risk' : s > 0 ? ' hot' : '');
   $('chSparks').textContent = `${fmt(S.sparks)} sparks`;
   const f = weeklyShape(); $('weekly').textContent = `Shape of the week: ${SHAPES[f].name}. Worth x3 points.`;
-  $('how').hidden = S.totals.games >= 3;
+  $('how').hidden = S.totals.games >= 3; howStart();
   $('bestM').textContent = S.best ? `Best: ${fmt(S.best)}` : 'Tip: draw big and in one go';
 }
 const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
