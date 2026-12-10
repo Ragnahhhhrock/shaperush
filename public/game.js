@@ -676,7 +676,13 @@ function howDraw(t) {
   const ds = Math.min(w * 0.5, h * 0.66), dx = w * 0.43 + (w * 0.52 - ds) / 2, dy = h * 0.06; // draw area
   g.strokeStyle = css('--grid'); g.lineWidth = 2; g.setLineDash([6, 6]); g.beginPath(); g.roundRect(dx - 8, dy - 4, ds + 16, ds + 8, 12); g.stroke(); g.setLineDash([]);
   const prog = ease(q((p - 0.5) / 1.5)), fade = 1 - q((p - 2.7) / 0.4), strokes = strokesFor(k), tot = strokes.reduce((a, s) => a + s.length, 0), want = Math.floor(tot * prog);
-  if (p < 0.5) { g.fillStyle = css('--soft'); g.globalAlpha = 0.7; g.font = `500 ${Math.round(h * 0.1)}px Rajdhani,sans-serif`; g.textAlign = 'center'; g.fillText('draw here', dx + ds / 2, dy + ds / 2); g.globalAlpha = 1; }
+  if (p < 0.5) { // finger lands where the stroke starts
+    const s0 = strokes[0][0], sx = dx + s0[0] / 100 * ds, sy = dy + s0[1] / 100 * ds, pu = (p * 4) % 1;
+    g.fillStyle = css('--soft'); g.globalAlpha = 0.7; g.font = `500 ${Math.round(h * 0.1)}px Rajdhani,sans-serif`; g.textAlign = 'center'; g.fillText('draw here', dx + ds / 2, dy + ds / 2); g.globalAlpha = 1 - pu;
+    g.strokeStyle = css('--ink'); g.lineWidth = 2; g.beginPath(); g.arc(sx, sy, 8 + pu * 16, 0, 7); g.stroke(); g.globalAlpha = 1;
+  } else { // shape name under the draw box, in the card's colour
+    g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 8; g.font = `400 ${Math.round(h * 0.085)}px Audiowide,sans-serif`; g.textAlign = 'center'; g.fillText(SHAPES[k].name, dx + ds / 2, dy + ds + h * 0.12); g.shadowBlur = 0;
+  }
   let shown = 0, tip = null; g.globalAlpha = fade; g.strokeStyle = p >= 2.3 ? css('--ok') : css('--blue'); g.shadowColor = g.strokeStyle; g.shadowBlur = 10; g.lineWidth = 4;
   for (const stk of strokes) { if (shown >= want) break; g.beginPath(); stk.forEach((pt, j) => { if (shown + j > want) return; const px = dx + pt[0] / 100 * ds, py = dy + pt[1] / 100 * ds; j ? g.lineTo(px, py) : g.moveTo(px, py); tip = [px, py]; }); g.stroke(); shown += stk.length; }
   g.shadowBlur = 0;
@@ -820,7 +826,7 @@ function renderMenu() {
   const cs = $('chStreak'); cs.textContent = s > 0 ? `${s}-day streak${atRisk ? ' at risk' : ''}` : ''; cs.className = 'chip' + (atRisk ? ' risk' : s > 0 ? ' hot' : '');
   $('chSparks').textContent = `${fmt(S.sparks)} sparks`;
   const f = weeklyShape(); $('weekly').textContent = `Shape of the week: ${SHAPES[f].name}. Worth x3 points.`;
-  $('how').hidden = S.totals.games >= 3; howStart();
+  $('how').hidden = false; howStart();
   $('bestM').textContent = S.best ? `Best: ${fmt(S.best)}` : 'Tip: draw big and in one go';
 }
 const goMenu = () => { tally(); clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); loadTotal(); };
