@@ -406,6 +406,7 @@ function modeInfo(id, opts = {}) {
 }
 
 function start(id, opts) {
+  tally();
   const m = modeInfo(id, opts); lastMode = { id, opts }; const tuned = id !== 'zen' && !m.timed;
   initAudio();
   const bonus = touchStreak();
@@ -414,7 +415,7 @@ function start(id, opts) {
   const ref = id === 'daily' ? ((S.daily[m.day] || {}).best || 0) : S.best;
   run = {
     m, week, zen: id === 'zen', tuned, seed: m.seed, gen: makeGen(m.seed, id === 'zen', feat, tuned), feat,
-    score: 0, combo: 0, maxCombo: 0, lives: 3, gt: 0, level: 1, cleared: 0, accSum: 0, perfects: 0, hist: [], shapes: {},
+    score: 0, combo: 0, maxCombo: 0, lives: 3, gt: 0, level: 1, cleared: 0, accSum: 0, perfects: 0, hist: [], shapes: {}, drawn: 0, sent: 0,
     shields: 0, slowT: 0, x2T: 0, ref, passed: false, powers: 0, streakBonus: bonus || 0, ended: false, trailT: 0,
   };
   cards = []; fx = []; ink = []; st = 'play'; shake = 0; flashA = 0; sparkAcc = 0;
@@ -434,6 +435,7 @@ function hud() {
 }
 function endRun(reason) {
   if (!run || run.ended) return; run.ended = true; st = 'over'; music.stop(); clearTimeout(finTimer); drawing = null; ink = [];
+  tally();
   const r = run, avg = r.cleared ? Math.round(r.accSum / r.cleared) : 0, prevBest = S.best;
   const runSparks = r.zen ? 0 : Math.floor(r.score / 50) + (r.m.id === 'daily' ? 20 : 0);
   S.sparks += runSparks;
@@ -534,7 +536,7 @@ function burst(x, y, c, n, spd = 220) { for (let i = 0; i < n; i++) { const a = 
 function flash(c, a) { if (reduce.matches) return; flashC = c; flashA = a; }
 
 function hit(c, acc) {
-  const { cw, ch } = geo(); c.dead = 1; const r = run; r.combo++; r.maxCombo = Math.max(r.maxCombo, r.combo); r.cleared++; r.accSum += acc;
+  const { cw, ch } = geo(); c.dead = 1; const r = run; r.combo++; r.maxCombo = Math.max(r.maxCombo, r.combo); r.cleared++; r.drawn++; r.accSum += acc;
   const grade = acc >= 80 ? 'Perfect' : acc >= 55 ? 'Great' : acc >= 35 ? 'Good' : 'OK';
   const tierMul = { Perfect: 1.25, Great: 1.1, Good: 1, OK: 0.9 }[grade];
   const bonus = Math.max(c.k === r.feat ? 3 : 1, c.pw === 'gold' ? 3 : 1) * (r.x2T > 0 ? 2 : 1);
@@ -821,7 +823,7 @@ function renderMenu() {
   $('how').hidden = S.totals.games >= 3; howStart();
   $('bestM').textContent = S.best ? `Best: ${fmt(S.best)}` : 'Tip: draw big and in one go';
 }
-const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
+const goMenu = () => { tally(); clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); loadTotal(); };
 $('play').onclick = () => start('endless');
 $('again').onclick = () => start(lastMode.id, lastMode.opts);
 $('menuBtn').onclick = goMenu;
@@ -830,7 +832,7 @@ $('pause').onclick = pause;
 $('resume').onclick = () => { st = 'play'; $('paused').hidden = true; last = performance.now(); music.resume(); ev('game_resume', { level: run.level }); };
 $('restart').onclick = () => { $('paused').hidden = true; start(lastMode.id, lastMode.opts); };
 $('quit').onclick = () => { $('paused').hidden = true; if (run.zen && run.cleared) { st = 'play'; endRun('quit'); } else goMenu(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { tally(); pause(); } });
 $('music').onclick = () => { S.musicOff = !S.musicOff; music.mute(S.musicOff); syncDock(); save(); ev('music_toggle', { on: S.musicOff ? 0 : 1 }); };
 function syncDock() {
   for (const [id, off] of [['music', S.musicOff]]) { const b = $(id); b.classList.toggle('off', off); b.setAttribute('aria-pressed', String(!off)); }
@@ -854,8 +856,33 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
   if (location.search) history.replaceState(null, '', '/');
 })();
 
+/* ---------- worldwide shape counter ---------- */
+let worldShown = 0, worldTarget = 0, worldRaf = 0, worldIntro = true;
+function worldPaint(n) { $('worldN').textContent = fmt(n); }
+function setTotal(n) {
+  if (!Number.isFinite(n) || n < 0) return;
+  const el = $('world'); worldTarget = n; el.hidden = false;
+  if (worldIntro) { worldIntro = false; if (!reduce.matches) el.classList.add('in'); else el.style.opacity = 1; }
+  cancelAnimationFrame(worldRaf);
+  if (reduce.matches || n === worldShown) { worldShown = n; worldPaint(n); el.style.opacity = 1; return; }
+  const from = worldShown, t0 = performance.now(), dur = Math.min(2200, 900 + Math.log10(Math.abs(n - from) + 1) * 300);
+  const step = (now) => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 4);
+    worldShown = Math.round(from + (n - from) * e); worldPaint(worldShown);
+    if (p < 1) worldRaf = requestAnimationFrame(step); else { el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick'); }
+  };
+  worldRaf = requestAnimationFrame(step);
+}
+function loadTotal() { fetch('/api/total').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) setTotal(j.total); }).catch(() => {}); }
+function tally() { // report shapes drawn since the last report; fire and forget
+  if (!run || !run.drawn || run.drawn <= run.sent) return;
+  const n = Math.min(500, run.drawn - run.sent); run.sent += n;
+  fetch('/api/tally', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ n }), keepalive: true })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) setTotal(j.total); }).catch(() => {});
+}
+
 /* ---------- boot ---------- */
-applyTheme(); resize(); syncDock(); renderMenu();
+applyTheme(); resize(); syncDock(); renderMenu(); loadTotal();
 requestAnimationFrame(frame);
 if (location.hostname === 'localhost') window.__shaperush = { get S() { return S; }, start, get run() { return run; }, get cards() { return cards; }, hit, endRun, hud, makeGen, rng, finish }; // dev hook for tests
 })();

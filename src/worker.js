@@ -4,6 +4,8 @@ const MAX_PER_CLEAR = 7500;   // best case for one clear: 200 base x5 combo x1.2
 const MIN_PLAY_SEC = 5;
 const MAX_SESSIONS_PER_HOUR = 90;
 const MAX_SUBMITS_PER_HOUR = 20;
+const MAX_TALLY_PER_POST = 500;      // shapes one request can add
+const MAX_TALLY_PER_HOUR = 4000;     // shapes one IP can add per hour (a real player clears roughly 3 a second at the very most)
 const BLOCKED = /(fuck|shit|cunt|nigg|fagg|rape|nazi|hitler)/i;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const GROUP_RE = /^[A-Z0-9]{4,8}$/;
@@ -25,6 +27,9 @@ function ensureSchema(env) {
         env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_daily_score ON daily_scores(day, score DESC, created ASC)'),
         env.DB.prepare('CREATE TABLE IF NOT EXISTS group_scores (grp TEXT NOT NULL, day TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, level INTEGER NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (grp, day, name))'),
         env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_group_score ON group_scores(grp, day, score DESC)'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS counter (id INTEGER PRIMARY KEY CHECK (id = 1), shapes INTEGER NOT NULL DEFAULT 0)'),
+        env.DB.prepare('INSERT OR IGNORE INTO counter (id, shapes) VALUES (1, 0)'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS tally_ip (ip TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, hour))'),
       ]);
       const info = await env.DB.prepare('PRAGMA table_info(sessions)').all();
       const cols = info.results.map((r) => r.name);
@@ -73,6 +78,11 @@ async function topGroup(env, grp, day, limit = 20) {
   return rows(results);
 }
 
+async function total(env) {
+  const r = await env.DB.prepare('SELECT shapes FROM counter WHERE id = 1').first();
+  return r ? r.shapes : 0;
+}
+
 function originOk(req) {
   const o = req.headers.get('origin');
   if (!o) return false;
@@ -111,6 +121,7 @@ export default {
         const day = q && DAY_RE.test(q) ? q : utcDay(now);
         return json({ day, code, scores: await topGroup(env, code, day) });
       }
+      if (url.pathname === '/api/total') return json({ total: await total(env) });
       return json({ error: 'Not found' }, 404);
     }
 
@@ -128,6 +139,18 @@ export default {
       await env.DB.prepare('INSERT INTO sessions (id, started, ip, mode, day) VALUES (?, ?, ?, ?, ?)').bind(id, now, ip, mode, utcDay(now)).run();
       await env.DB.prepare('DELETE FROM sessions WHERE started < ?').bind(now - 86400_000).run();
       return json({ token: id });
+    }
+
+    if (url.pathname === '/api/tally') {
+      const b = await readJson(req);
+      const n = b && Number.isInteger(b.n) ? b.n : 0;
+      if (n < 1 || n > MAX_TALLY_PER_POST) return json({ error: 'Bad request' }, 400);
+      const hour = Math.floor(now / 3600_000);
+      await env.DB.prepare('INSERT OR IGNORE INTO tally_ip (ip, hour, n) VALUES (?, ?, 0)').bind(ip, hour).run();
+      const added = await env.DB.prepare('UPDATE tally_ip SET n = n + ? WHERE ip = ? AND hour = ? AND n + ? <= ?').bind(n, ip, hour, n, MAX_TALLY_PER_HOUR).run();
+      if (added.meta.changes) await env.DB.prepare('UPDATE counter SET shapes = shapes + ? WHERE id = 1').bind(n).run();
+      await env.DB.prepare('DELETE FROM tally_ip WHERE hour < ?').bind(hour - 2).run();
+      return json({ total: await total(env) });
     }
 
     if (url.pathname === '/api/scores') {
