@@ -454,8 +454,6 @@ function endRun(reason) {
   $('nm').value = S.name || '';
   $('shareBtn').hidden = $('chalBtn').hidden = r.zen || r.score <= 0;
   $('again').textContent = r.m.id === 'daily' ? 'Try again' : 'Play again';
-  const showInst = deferredInstall && r.score >= 500 && !isStandalone();
-  $('instBtn2').hidden = !showInst;
   $('hud').hidden = true; sfxMiss(); overReady = false;
   const go = $('gameOver'), delay = reason === 'quit' ? 0 : 2000;
   const reveal = () => { go.hidden = true; go.classList.remove('show'); $('over').hidden = false; overReady = true; setTimeout(() => $('again').focus({ preventScroll: true }), 50); };
@@ -920,24 +918,7 @@ document.addEventListener('keydown', (e) => {
 document.querySelectorAll('.coffee').forEach((a) => a.addEventListener('click', () => ev('coffee_click', { placement: a.closest('#over') ? 'game_over' : 'menu', value: 5, currency: 'USD' })));
 document.querySelectorAll('.badge a.bimg').forEach((a) => a.addEventListener('click', () => ev('badge_click')));
 
-/* ---------- PWA: install + reminders ---------- */
-let deferredInstall = null;
-const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; if (!isStandalone()) $('instBtn').hidden = false; });
-addEventListener('appinstalled', () => { deferredInstall = null; $('instBtn').hidden = $('instBtn2').hidden = true; ev('pwa_installed'); });
-async function doInstall() { if (!deferredInstall) return; deferredInstall.prompt(); const r = await deferredInstall.userChoice; ev('pwa_install_choice', { outcome: r.outcome }); deferredInstall = null; $('instBtn').hidden = $('instBtn2').hidden = true; }
-$('instBtn').onclick = doInstall; $('instBtn2').onclick = doInstall;
-const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !isStandalone();
-if (isIOS) { $('instBtn').hidden = false; $('instBtn').textContent = 'Add to Home Screen'; $('instBtn').onclick = () => toast('Tap Share, then Add to Home Screen', true); }
-$('remBtn').onclick = async () => {
-  try {
-    if (!('Notification' in window) || !('serviceWorker' in navigator)) throw 0;
-    const reg = await navigator.serviceWorker.ready;
-    if (!('periodicSync' in reg)) { toast('Reminders need Chrome on Android with the app installed'); return; }
-    const perm = await Notification.requestPermission(); if (perm !== 'granted') { toast('Notifications are off'); return; }
-    await reg.periodicSync.register('shaperush-daily', { minInterval: 24 * 3600 * 1000 }); toast('Daily reminder on', true); ev('reminder_on');
-  } catch (e) { toast('Reminders need Chrome on Android with the app installed'); }
-};
+/* ---------- PWA: offline cache ---------- */
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
 /* ---------- URL params: friends code, challenge, daily shortcut ---------- */
