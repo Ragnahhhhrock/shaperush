@@ -123,8 +123,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <div class="chips"><span class="chip" id="chStreak"></span><span class="chip" id="chSparks"></span></div>
 <p class="note" id="chal" hidden></p>
 <button class="go" id="play">Play</button>
-<button class="go alt" id="dailyBtn">Daily challenge<small id="dailySub">90 seconds. Same shapes for everyone.</small></button>
-<div class="grid2"><button class="go alt" id="zenBtn">Zen mode</button><button class="go alt" id="goalsBtn">Goals<i class="dot" id="goalDot" hidden></i></button><button class="go alt" id="styleBtn">Style</button><button class="go alt" id="hsbtn">Boards</button></div>
+<div class="grid2"><button class="go alt" id="goalsBtn">Goals<i class="dot" id="goalDot" hidden></i></button><button class="go alt" id="hsbtn">Boards</button></div>
 <p class="note gold" id="weekly"></p>
 <ol id="how"><li>Shape cards slide down the lanes toward the hit line.</li><li>Draw the shape anywhere on the screen. The lowest matching card clears.</li><li>If a card crosses the line, you lose a heart. Lose 3 and it's game over.</li></ol>
 <a class="coffee" href="https://buy.stripe.com/cNi28j0LL2pL6p2gTaaAw0i" rel="noopener" target="_blank">Buy me a coffee · $5</a>
@@ -149,18 +148,13 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 </div></div>
 
 <div class="ov" id="hs" hidden><div class="panel"><h1>Boards</h1>
-<div class="tabs" role="tablist" aria-label="Leaderboards"><button class="tab" role="tab" data-tab="daily">Daily</button><button class="tab" role="tab" data-tab="week">Weekly</button><button class="tab" role="tab" data-tab="all">All-time</button><button class="tab" role="tab" data-tab="friends">Friends</button></div>
-<div id="frWrap" hidden></div>
+<div class="tabs" role="tablist" aria-label="Leaderboards"><button class="tab" role="tab" data-tab="week">Weekly</button><button class="tab" role="tab" data-tab="all">All-time</button></div>
 <div class="hswrap"><table class="hs"><thead><tr><th>#</th><th>Name</th><th>Level</th><th>Score</th></tr></thead><tbody id="hsb"></tbody></table></div><p class="best" id="hsm" role="status"></p><button class="go" id="hsx">Close</button></div></div>
 
 <div class="ov" id="goals" hidden><div class="panel"><h1>Goals</h1>
 <h2>Today's missions</h2><div id="mList"></div>
 <h2>Trophies</h2><div id="aList"></div>
 <button class="go" id="goalsX" style="margin-top:14px">Close</button></div></div>
-
-<div class="ov" id="style" hidden><div class="panel"><h1>Style</h1><p class="best" id="styleSp"></p>
-<h2>Themes</h2><div id="sTheme"></div><h2>Ink trails</h2><div id="sTrail"></div><h2>Card skins</h2><div id="sSkin"></div>
-<button class="go" id="styleX" style="margin-top:14px">Close</button></div></div>
 
 <div class="ov" id="paused" hidden><div class="panel"><h1>Paused</h1><button class="go" id="resume">Resume</button><button class="go alt" id="restart">Restart</button><button class="go alt" id="quit">End run</button></div></div>
 

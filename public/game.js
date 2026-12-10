@@ -419,7 +419,7 @@ function start(id, opts) {
   };
   cards = []; fx = []; ink = []; st = 'play'; shake = 0; flashA = 0; sparkAcc = 0;
   clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true;
-  for (const o of ['menu', 'over', 'paused', 'hs', 'goals', 'style']) $(o).hidden = true;
+  for (const o of ['menu', 'over', 'paused', 'hs', 'goals']) $(o).hidden = true;
   $('hud').hidden = false; resize();
   token = null;
   if (m.server) fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: m.server }) }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.token) token = j.token; }).catch(() => {});
@@ -738,7 +738,7 @@ function drawHud() {
 }
 
 /* ---------- boards ---------- */
-let hsTab = 'daily', hsMe = null;
+let hsTab = 'all', hsMe = null;
 function renderScores(list, meName, meScore) {
   const tb = $('hsb'); tb.textContent = ''; let marked = false;
   for (const r of list) {
@@ -747,39 +747,19 @@ function renderScores(list, meName, meScore) {
   }
   if (!list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 4; td.textContent = 'No scores yet. Be the first.'; tr.appendChild(td); tb.appendChild(tr); }
 }
-function renderFriends() {
-  const w = $('frWrap'); w.textContent = ''; w.hidden = hsTab !== 'friends'; if (w.hidden) return;
-  if (S.group) {
-    const link = `https://shaperush.me/?g=${S.group}`;
-    w.append(h('p', { class: 'note' }, `Friends code: ${S.group}`),
-      h('div', { class: 'grid2' },
-        h('button', { class: 'go alt', onclick: async () => { const txt = `Join my Shape Rush friends board: ${link}`; if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) {} } copyText(txt); } }, 'Invite'),
-        h('button', { class: 'go alt', onclick: () => { S.group = ''; save(); openBoards(hsTab); } }, 'Leave')),
-      h('p', { class: 'best' }, "Shows today's Daily Challenge scores for your group."));
-  } else {
-    const inp = h('input', { id: 'gcode', maxlength: '8', placeholder: 'Enter code', 'aria-label': 'Friends code', autocapitalize: 'characters' });
-    w.append(h('p', { class: 'best' }, 'Share a code with friends to compare Daily Challenge scores.'), inp,
-      h('div', { class: 'grid2' },
-        h('button', { class: 'go alt', onclick: () => { const c = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 4) { toast('Codes are 4 to 8 letters or numbers'); return; } joinGroup(c); } }, 'Join'),
-        h('button', { class: 'go alt', onclick: () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += a[Math.random() * a.length | 0]; joinGroup(c); } }, 'Create code')));
-  }
-}
-function joinGroup(c) { S.group = c; save(); ev('friends_join'); toast(`Friends board ${c}`, true); openBoards('friends'); }
 function copyText(txt) { try { navigator.clipboard.writeText(txt); toast('Copied. Paste it anywhere.', true); } catch (e) { toast("Couldn't copy"); } }
 async function openBoards(tab, meName, meScore, preset) {
   hsTab = tab || hsTab; $('hs').hidden = false;
   document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === hsTab)));
-  renderFriends();
-  if (hsTab === 'friends' && !S.group) { $('hsb').textContent = ''; $('hsm').textContent = ''; return; }
   if (preset) { renderScores(preset, meName, meScore); $('hsm').textContent = ''; return; }
   $('hsm').textContent = 'Loading…';
-  const want = hsTab, url = want === 'daily' ? '/api/daily' : want === 'week' ? '/api/scores?range=week' : want === 'friends' ? `/api/group?code=${S.group}` : '/api/scores';
-  try { const r = await fetch(url); if (!r.ok) throw 0; const j = await r.json(); if (want !== hsTab) return; renderScores(j.scores, S.name, null); $('hsm').textContent = want === 'daily' ? `Daily Challenge · ${j.day}` : want === 'friends' ? `Friends board ${S.group} · ${j.day}` : ''; }
+  const want = hsTab, url = want === 'week' ? '/api/scores?range=week' : '/api/scores';
+  try { const r = await fetch(url); if (!r.ok) throw 0; const j = await r.json(); if (want !== hsTab) return; renderScores(j.scores, S.name, null); $('hsm').textContent = ''; }
   catch (e) { if (want !== hsTab) return; $('hsb').textContent = ''; $('hsm').textContent = "Couldn't load scores. Try again."; }
 }
 document.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { ev('boards_tab', { tab: b.dataset.tab }); openBoards(b.dataset.tab); }));
-$('hsbtn').onclick = () => { ev('high_scores_view', { from: 'menu' }); openBoards('daily'); };
-$('hsbtn2').onclick = () => { ev('high_scores_view', { from: 'game_over' }); openBoards(lastRun && lastRun.mode.id === 'daily' ? 'daily' : 'all'); };
+$('hsbtn').onclick = () => { ev('high_scores_view', { from: 'menu' }); openBoards('all'); };
+$('hsbtn2').onclick = () => { ev('high_scores_view', { from: 'game_over' }); openBoards('all'); };
 $('hsx').onclick = () => { $('hs').hidden = true; };
 $('subbtn').onclick = async () => {
   const name = $('nm').value.trim(); if (!name) { $('subm').textContent = 'Enter a name first.'; $('nm').focus(); return; }
@@ -802,26 +782,7 @@ function openGoals() {
   for (const a of ACH) { const got = S.ach[a.id]; al.append(h('div', { class: 'item' + (got ? ' done' : '') }, h('div', { class: 't' }, h('b', {}, (got ? '✓ ' : '') + a.n), h('small', {}, a.d + (got ? '' : ' · 100 sparks'))))); }
   $('goals').hidden = false; ev('goals_view');
 }
-function openStyle() {
-  $('styleSp').textContent = `${fmt(S.sparks)} sparks. Earn more by playing, missions and trophies.`;
-  const mk = (box, type, table, swatch) => {
-    const el = $(box); el.textContent = '';
-    for (const id in table) {
-      const it = table[id], owned = S.own[type].includes(id), eq = S.eq[type] === id;
-      const btn = h('button', { class: eq ? 'eq' : '', onclick: () => {
-        if (owned) { S.eq[type] = id; if (type === 'theme') applyTheme(); save(); openStyle(); return; }
-        if (S.sparks < it.cost) { toast(`Need ${it.cost - S.sparks} more sparks`); return; }
-        S.sparks -= it.cost; S.own[type].push(id); S.eq[type] = id; if (type === 'theme') applyTheme(); save(); ev('unlock', { type, id }); openStyle(); renderMenu();
-      } }, eq ? 'Equipped' : owned ? 'Equip' : `${it.cost} sparks`);
-      if (eq) btn.disabled = true;
-      el.append(h('div', { class: 'item' }, swatch ? h('div', { class: 'sw', style: `background:${table[id].v.bg};box-shadow:inset 0 0 0 4px ${table[id].v.red}, inset 0 0 0 8px ${table[id].v.blue}` }) : null, h('div', { class: 't' }, h('b', {}, it.name)), btn));
-    }
-  };
-  mk('sTheme', 'theme', THEMES, true); mk('sTrail', 'trail', TRAILS); mk('sSkin', 'skin', SKINS);
-  $('style').hidden = false;
-}
 $('goalsBtn').onclick = openGoals; $('goalsX').onclick = () => { $('goals').hidden = true; };
-$('styleBtn').onclick = () => { ev('style_view'); openStyle(); }; $('styleX').onclick = () => { $('style').hidden = true; };
 
 /* ---------- sharing ---------- */
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -882,15 +843,12 @@ function renderMenu() {
   const s = effStreak(), atRisk = s > 0 && S.lastDay !== localDay();
   const cs = $('chStreak'); cs.textContent = s > 0 ? `${s}-day streak${atRisk ? ' at risk' : ''}` : ''; cs.className = 'chip' + (atRisk ? ' risk' : s > 0 ? ' hot' : '');
   $('chSparks').textContent = `${fmt(S.sparks)} sparks`;
-  const ds = S.daily[utcDay()]; $('dailySub').textContent = ds ? `Today's best: ${fmt(ds.best)}. Beat it.` : '90 seconds. Same shapes for everyone.';
   const f = weeklyShape(); $('weekly').textContent = `Shape of the week: ${SHAPES[f].name}. Worth x3 points.`;
   $('how').hidden = S.totals.games >= 3;
   $('bestM').textContent = S.best ? `Best: ${fmt(S.best)}` : 'Tip: draw big and in one go';
 }
-const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals', 'style']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
+const goMenu = () => { clearTimeout(overTimer); overReady = false; $('gameOver').hidden = true; st = 'menu'; run = null; cards = []; fx = []; ink = []; demo = null; music.stop(); for (const o of ['over', 'paused', 'hs', 'goals']) $(o).hidden = true; $('hud').hidden = true; $('menu').hidden = false; renderMenu(); };
 $('play').onclick = () => start('endless');
-$('dailyBtn').onclick = () => start('daily');
-$('zenBtn').onclick = () => start('zen');
 $('again').onclick = () => start(lastMode.id, lastMode.opts);
 $('menuBtn').onclick = goMenu;
 const pause = () => { if (st !== 'play') return; st = 'pause'; music.pause(); $('quit').textContent = run.zen ? 'End run' : 'Quit to menu'; $('paused').hidden = false; ev('game_pause', { level: run.level, score: run.score }); };
@@ -940,14 +898,12 @@ if ('serviceWorker' in navigator) addEventListener('load', () => navigator.servi
 (function params() {
   const q = new URLSearchParams(location.search);
   if (/[?&]thanks=coffee/.test(location.search)) { ev('coffee_return'); toast('Thanks for the coffee!'); }
-  const g = (q.get('g') || '').toUpperCase(); if (/^[A-Z0-9]{4,8}$/.test(g)) { S.group = g; save(); toast(`Joined friends board ${g}`, true); }
   const seed = parseInt(q.get('seed') || '', 36);
   if (Number.isFinite(seed) && (q.get('seed') || '').length <= 8) {
     const beat = Math.min(10_000_000, Math.max(0, parseInt(q.get('beat') || '0', 10) || 0)), from = (q.get('from') || '').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12), timed = q.get('m') === 'd', week = parseInt(q.get('w') || '', 36);
     const n = $('chal'); n.hidden = false; n.textContent = beat ? `${from || 'A friend'} scored ${fmt(beat)} on these shapes. Beat it.` : 'A friend sent you a challenge. Same shapes, your best run.';
     const b = h('button', { class: 'go gold', style: 'margin-bottom:10px', onclick: () => start('challenge', { seed: seed >>> 0, beat, from, timed, week }) }, 'Accept challenge'); n.after(b); ev('challenge_view');
   }
-  if (q.get('mode') === 'daily') setTimeout(() => $('dailyBtn').focus(), 100);
   if (location.search) history.replaceState(null, '', '/');
 })();
 
