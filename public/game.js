@@ -452,7 +452,6 @@ function endRun(reason) {
   $('subm').textContent = ''; $('subbtn').disabled = false;
   $('sub').hidden = !(r.score > 0 && r.m.server);
   $('nm').value = S.name || '';
-  $('shareBtn').hidden = $('chalBtn').hidden = r.zen || r.score <= 0;
   $('again').textContent = r.m.id === 'daily' ? 'Try again' : 'Play again';
   $('hud').hidden = true; sfxMiss(); overReady = false;
   const go = $('gameOver'), delay = reason === 'quit' ? 0 : 2000;
@@ -867,7 +866,6 @@ async function shareResult(challenge) {
   copyText(full);
   if (!challenge) { try { const url = URL.createObjectURL(await new Promise((res) => makeCard(lr).toBlob(res, 'image/png'))); const a = h('a', { href: url, download: 'shape-rush.png' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); } catch (e) {} }
 }
-$('shareBtn').onclick = () => shareResult(false); $('chalBtn').onclick = () => shareResult(true);
 
 /* ---------- menu, pause, buttons ---------- */
 function renderMenu() {
