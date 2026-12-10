@@ -462,10 +462,7 @@ function endRun(reason) {
 }
 async function setNear(lr, newBest) {
   const msgs = [];
-  if (lr.mode.id === 'challenge' && lr.mode.beat) {
-    const diff = lr.mode.beat - lr.score;
-    msgs.push(diff < 0 ? `You beat ${lr.mode.from || 'your friend'} by ${fmt(-diff)} points.` : diff === 0 ? 'Dead heat.' : `${fmt(diff)} points short of ${lr.mode.from || 'your friend'}.`);
-  } else if (!newBest && lr.prevBest > lr.score && lr.score > 0) {
+  if (!newBest && lr.prevBest > lr.score && lr.score > 0) {
     msgs.push(`${fmt(lr.prevBest - lr.score)} points from your best.`);
   }
   $('near').textContent = msgs.join(' ');
@@ -789,7 +786,6 @@ function renderScores(list, meName, meScore) {
   }
   if (!list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 4; td.textContent = 'No scores yet. Be the first.'; tr.appendChild(td); tb.appendChild(tr); }
 }
-function copyText(txt) { try { navigator.clipboard.writeText(txt); toast('Copied. Paste it anywhere.', true); } catch (e) { toast("Couldn't copy"); } }
 async function openBoards(tab, meName, meScore, preset) {
   $('hs').hidden = false;
   if (preset) { renderScores(preset, meName, meScore); $('hsm').textContent = ''; return; }
@@ -814,58 +810,6 @@ $('subbtn').onclick = async () => {
 };
 
 /* ---------- goals + style panels ---------- */
-
-/* ---------- sharing ---------- */
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-function shareLink(lr, withBeat) {
-  const m = lr.mode; const p = new URLSearchParams();
-  if (m.id === 'daily' || (m.id === 'challenge' && m.daily)) p.set('m', 'd'); else p.set('m', 'e');
-  p.set('seed', (m.id === 'daily' ? m.seed : lr.seed).toString(36)); p.set('w', lr.week.toString(36));
-  if (withBeat) { p.set('beat', String(lr.score)); if (S.name) p.set('from', S.name); }
-  return 'https://shaperush.me/?' + p.toString();
-}
-function shareText(lr) {
-  const emo = { P: '🟪', G: '🟦', g: '🟩', m: '⬛' }, grid = lr.hist.map((c) => emo[c] || '').join('');
-  const d = new Date(), label = lr.mode.id === 'daily' ? `Daily ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : lr.mode.name;
-  return `Shape Rush ${label}\n${fmt(lr.score)} pts · ${lr.combo} combo · level ${lr.level}\n${grid}`;
-}
-function makeCard(lr) {
-  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
-  g.fillStyle = col.bg; g.fillRect(0, 0, 1080, 1350);
-  g.strokeStyle = col.grid; g.lineWidth = 2; for (let y = 0; y < 1350; y += 90) { g.beginPath(); g.moveTo(0, y); g.lineTo(1080, y); g.stroke(); }
-  g.fillStyle = col.red; g.globalAlpha = 0.12; g.fillRect(0, 1060, 1080, 290); g.globalAlpha = 1; g.strokeStyle = col.red; g.lineWidth = 8; g.shadowColor = col.red; g.shadowBlur = 24; g.beginPath(); g.moveTo(0, 1060); g.lineTo(1080, 1060); g.stroke(); g.shadowBlur = 0;
-  g.textAlign = 'center'; g.fillStyle = col.ink; g.font = '96px "Audiowide",sans-serif'; g.fillText('Shape Rush', 540, 170);
-  g.fillStyle = col.soft; g.font = '500 40px "Rajdhani",sans-serif';
-  const d = new Date(); g.fillText(lr.mode.id === 'daily' ? `Daily Challenge · ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}` : lr.mode.name, 540, 235);
-  g.fillStyle = col.sun; g.shadowColor = col.sun; g.shadowBlur = 30; g.font = '190px "Audiowide",sans-serif'; g.fillText(fmt(lr.score), 540, 520); g.shadowBlur = 0;
-  g.fillStyle = col.ink; g.font = '700 54px "Rajdhani",sans-serif'; g.fillText(`${lr.combo} combo · level ${lr.level} · ${lr.cleared} cleared`, 540, 610);
-  // shape trail: shapes cleared this run
-  const ks = lr.shapes.slice(0, 8), sz = 110, gap = 20, total = ks.length * sz + (ks.length - 1) * gap; let x = 540 - total / 2;
-  g.lineWidth = 8; g.lineCap = g.lineJoin = 'round';
-  for (const k of ks) { g.strokeStyle = col[SHAPES[k].c]; g.shadowColor = g.strokeStyle; g.shadowBlur = 14; g.beginPath(); for (const stk of SHAPES[k].s) stk.forEach((p, i) => { const px = x + p[0] / 100 * sz, py = 700 + p[1] / 100 * sz; i ? g.lineTo(px, py) : g.moveTo(px, py); }); g.stroke(); x += sz + gap; }
-  g.shadowBlur = 0;
-  // accuracy strip
-  const hc = { P: '#c084ff', G: col.blue, g: col.ok, m: '#4a3b6b' }, n = lr.hist.length, bw = Math.min(40, (960 - (n - 1) * 8) / Math.max(1, n)); let bx = 540 - (n * bw + (n - 1) * 8) / 2;
-  for (const k of lr.hist) { g.fillStyle = hc[k] || col.grid; g.beginPath(); g.roundRect ? g.roundRect(bx, 900, bw, bw, 8) : g.rect(bx, 900, bw, bw); g.fill(); bx += bw + 8; }
-  g.fillStyle = col.soft; g.font = '500 36px "Rajdhani",sans-serif'; g.fillText('Perfect · Great · Good · Missed', 540, 990);
-  g.fillStyle = col.ink; g.font = '56px "Audiowide",sans-serif'; g.fillText('Can you beat it?', 540, 1180);
-  g.fillStyle = col.blue; g.font = '700 52px "Rajdhani",sans-serif'; g.fillText('shaperush.me', 540, 1260);
-  return c;
-}
-async function shareResult(challenge) {
-  const lr = lastRun; if (!lr) return; ev('share', { mode: lr.mode.id, type: challenge ? 'challenge' : 'result' });
-  const link = shareLink(lr, challenge), text = challenge ? `I scored ${fmt(lr.score)} on Shape Rush. Beat it on the same shapes:` : shareText(lr) + '\nPlay:';
-  const full = `${text}\n${link}`;
-  try {
-    if (!challenge && navigator.canShare) {
-      const blob = await new Promise((res) => makeCard(lr).toBlob(res, 'image/png')); const file = new File([blob], 'shape-rush.png', { type: 'image/png' });
-      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: full }); return; }
-    }
-    if (navigator.share) { await navigator.share({ text: full }); return; }
-  } catch (e) { if (e && e.name === 'AbortError') return; }
-  copyText(full);
-  if (!challenge) { try { const url = URL.createObjectURL(await new Promise((res) => makeCard(lr).toBlob(res, 'image/png'))); const a = h('a', { href: url, download: 'shape-rush.png' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); } catch (e) {} }
-}
 
 /* ---------- menu, pause, buttons ---------- */
 function renderMenu() {
@@ -905,16 +849,9 @@ document.querySelectorAll('.badge a.bimg').forEach((a) => a.addEventListener('cl
 /* ---------- PWA: offline cache ---------- */
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
-/* ---------- URL params: friends code, challenge, daily shortcut ---------- */
+/* ---------- URL params ---------- */
 (function params() {
-  const q = new URLSearchParams(location.search);
   if (/[?&]thanks=coffee/.test(location.search)) { ev('coffee_return'); toast('Thanks for the coffee!'); }
-  const seed = parseInt(q.get('seed') || '', 36);
-  if (Number.isFinite(seed) && (q.get('seed') || '').length <= 8) {
-    const beat = Math.min(10_000_000, Math.max(0, parseInt(q.get('beat') || '0', 10) || 0)), from = (q.get('from') || '').replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12), timed = q.get('m') === 'd', week = parseInt(q.get('w') || '', 36);
-    const n = $('chal'); n.hidden = false; n.textContent = beat ? `${from || 'A friend'} scored ${fmt(beat)} on these shapes. Beat it.` : 'A friend sent you a challenge. Same shapes, your best run.';
-    const b = h('button', { class: 'go gold', style: 'margin-bottom:10px', onclick: () => start('challenge', { seed: seed >>> 0, beat, from, timed, week }) }, 'Accept challenge'); n.after(b); ev('challenge_view');
-  }
   if (location.search) history.replaceState(null, '', '/');
 })();
 
