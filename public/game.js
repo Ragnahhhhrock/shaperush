@@ -50,7 +50,7 @@ function h(tag, attrs, ...kids) {
 
 /* ---------- colours + themes ---------- */
 const THEMES = {
-  neon:   { name: 'Neon rhythm', cost: 0,   v: { bg: '#0b0618', card: '#150c2e', grid: '#2a1a55', ink: '#f4f0ff', soft: '#a79bd1', red: '#ff3ea5', blue: '#2ef2ff', sun: '#c6ff3d', ok: '#7dffb2' } },
+  neon:   { name: 'Synthwave',   cost: 0,   v: { bg: '#10042a', card: '#1e0a42', grid: '#4a1a7a', ink: '#fff3fb', soft: '#c4a8e8', red: '#ff2d95', blue: '#00e5ff', sun: '#ff9a3c', ok: '#7dffb2' } },
   sunset: { name: 'Sunset',      cost: 300, v: { bg: '#180a10', card: '#2a1220', grid: '#5a2238', ink: '#fff3ea', soft: '#d8a79b', red: '#ff7a3d', blue: '#ffd23d', sun: '#ff3e6c', ok: '#ffe9a3' } },
   ice:    { name: 'Ice',         cost: 500, v: { bg: '#06121e', card: '#0c2236', grid: '#1b3f5c', ink: '#eaf6ff', soft: '#8fb4d1', red: '#5aa9ff', blue: '#9ff0ff', sun: '#ffffff', ok: '#b6ffe4' } },
   matrix: { name: 'Matrix',      cost: 800, v: { bg: '#020a04', card: '#07160a', grid: '#12401c', ink: '#d8ffe0', soft: '#6fbf80', red: '#00ff6a', blue: '#7dffb2', sun: '#e8ff3d', ok: '#ffffff' } },
@@ -63,12 +63,61 @@ function applyTheme() {
   const t = THEMES[S.eq.theme] || THEMES.neon;
   for (const k in t.v) document.documentElement.style.setProperty('--' + k, t.v[k]);
   const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t.v.bg;
-  readCols();
+  readCols(); if (W) buildScene();
 }
 function resize() {
   DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   hudH = $('hud').hidden ? 56 : $('hud').offsetHeight || 56;
+  buildScene();
+}
+
+/* ---------- synthwave scene: sky, striped sun, mountains (drawn once per size or theme) and a scrolling grid floor ---------- */
+const scene = { cv: document.createElement('canvas'), sun: document.createElement('canvas') };
+const rgba = (c, a) => c.replace('rgb(', 'rgba(').replace(')', `,${a})`);
+const horizonY = () => Math.round(H * 0.56);
+function buildScene() {
+  if (!col.bg) return;
+  const c = scene.cv, hz = horizonY(); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
+  const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  let gr = g.createLinearGradient(0, 0, 0, hz); // sky
+  gr.addColorStop(0, col.bg); gr.addColorStop(0.5, col.card); gr.addColorStop(0.86, col.grid); gr.addColorStop(1, rgba(col.red, 0.85));
+  g.fillStyle = gr; g.fillRect(0, 0, W, hz);
+  const R = rng(7); g.fillStyle = col.ink; // stars
+  for (let i = 0, n = Math.round(W * hz / 4500); i < n; i++) { g.globalAlpha = 0.2 + R() * 0.6; const z = 0.6 + R() * 1.4; g.fillRect(R() * W, R() * hz * 0.72, z, z); }
+  g.globalAlpha = 1;
+  const r = Math.min(W * 0.34, H * 0.17), cx = W / 2, cy = hz - r * 0.32; // sun
+  const gl = g.createRadialGradient(cx, cy, r * 0.5, cx, cy, r * 2); gl.addColorStop(0, rgba(col.red, 0.5)); gl.addColorStop(1, rgba(col.red, 0));
+  g.fillStyle = gl; g.fillRect(0, 0, W, hz);
+  const sc = scene.sun, sd = Math.ceil(r * 2 * DPR); sc.width = sc.height = sd;
+  const q = sc.getContext('2d'); q.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sg = q.createLinearGradient(0, 0, 0, 2 * r); sg.addColorStop(0, col.gold); sg.addColorStop(0.5, col.sun); sg.addColorStop(1, col.red);
+  q.fillStyle = sg; q.beginPath(); q.arc(r, r, r, 0, 7); q.fill();
+  q.globalCompositeOperation = 'destination-out';
+  for (let y = r * 0.95, k = 0; y < 2 * r; y += r * 0.17, k++) q.fillRect(0, y, 2 * r, 2 + k * 1.7);
+  g.save(); g.beginPath(); g.rect(0, 0, W, hz); g.clip(); g.drawImage(sc, cx - r, cy - r, 2 * r, 2 * r); g.restore();
+  const mh = r * 0.8, M = [[0, -0.42], [0.08, -0.66], [0.19, -0.34], [0.27, -0.5], [0.37, -0.04], [0.63, -0.04], [0.73, -0.52], [0.82, -0.3], [0.92, -0.7], [1, -0.46]];
+  g.beginPath(); g.moveTo(0, hz); for (const [fx, fy] of M) g.lineTo(fx * W, hz + fy * mh); g.lineTo(W, hz); g.closePath();
+  g.fillStyle = col.bg; g.fill(); g.strokeStyle = rgba(col.red, 0.9); g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+  gr = g.createLinearGradient(0, hz, 0, H); gr.addColorStop(0, col.card); gr.addColorStop(0.4, col.bg); gr.addColorStop(1, col.bg); // floor
+  g.fillStyle = gr; g.fillRect(0, hz, W, H - hz);
+}
+function drawScene(phase, pulse, dim) {
+  ctx.drawImage(scene.cv, 0, 0, W, H);
+  const hz = horizonY(), depth = H - hz, vx = W / 2, sp = W * 0.3;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, hz, W, depth); ctx.clip(); ctx.strokeStyle = col.red;
+  for (const [lw, a] of [[6, 0.16 + pulse * 0.18], [1.6, 0.8 + pulse * 0.2]]) { // soft glow pass, then the bright core
+    ctx.lineWidth = lw; ctx.globalAlpha = a; ctx.beginPath();
+    for (let i = -8; i <= 8; i++) { ctx.moveTo(vx, hz); ctx.lineTo(vx + i * sp * 1.6, H + depth * 0.6); }
+    for (let j = 0; j < 30; j++) { const z = 1 + (j - phase) * 0.5; if (z <= 0.2) continue; const y = hz + depth / z; ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const hzg = ctx.createLinearGradient(0, hz, 0, hz + depth * 0.22); hzg.addColorStop(0, rgba(col.card, 0.85)); hzg.addColorStop(1, rgba(col.card, 0)); // haze at the horizon
+  ctx.fillStyle = hzg; ctx.fillRect(0, hz, W, depth * 0.22);
+  ctx.restore();
+  ctx.strokeStyle = rgba(col.red, 0.9); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(W, hz); ctx.stroke();
+  if (dim > 0) { ctx.fillStyle = rgba(col.bg, dim); ctx.fillRect(0, 0, W, H); }
 }
 addEventListener('resize', resize);
 
@@ -688,14 +737,14 @@ function strokeInk(strokes, c, w, dx = 0, style = 'classic') {
 }
 function render() {
   ctx.clearRect(0, 0, W, H); const { hitY, cw, gap, ch } = geo();
+  // synthwave backdrop: the grid floor rolls toward you; full brightness on the menu, dimmed in play so cards stay clear
+  const playing = st === 'play'; const ph = reduce.matches ? 0 : playing || st === 'pause' ? (run.gt * 1.6) % 1 : demo && st === 'menu' ? (demo.t * 1.6) % 1 : (t0menu * 0.8) % 1;
+  drawScene(ph, beatPulse, st === 'menu' ? 0 : 0.42);
   ctx.save();
   if (shake > 0 && !reduce.matches) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
-  // scrolling grid for motion
-  const playing = st === 'play'; const off = playing ? (run.gt * 120) % 80 : demo && st === 'menu' ? (demo.t * 120) % 80 : (t0menu * 20) % 80;
-  ctx.strokeStyle = col.grid; ctx.lineWidth = 1; ctx.globalAlpha = 0.25 + beatPulse * 0.15;
-  for (let y = off - 80; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  ctx.globalAlpha = 1; ctx.lineWidth = 2;
+  ctx.strokeStyle = col.grid; ctx.globalAlpha = 0.7; ctx.lineWidth = 2;
   for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.moveTo(W / 2 + sgn * (cw * 0.5 + gap * 0.5), 0); ctx.lineTo(W / 2 + sgn * (cw * 0.5 + gap * 0.5), H); ctx.stroke(); }
+  ctx.globalAlpha = 1;
   if (st !== 'menu' || (demo && !reduce.matches)) {
     ctx.fillStyle = col.red; ctx.globalAlpha = 0.1 + beatPulse * 0.08; ctx.fillRect(0, hitY, W, H - hitY); ctx.globalAlpha = 1;
     ctx.strokeStyle = col.red; ctx.lineWidth = 4 + beatPulse * 3; ctx.shadowColor = col.red; ctx.shadowBlur = 14 + beatPulse * 18; ctx.beginPath(); ctx.moveTo(0, hitY); ctx.lineTo(W, hitY); ctx.stroke(); ctx.shadowBlur = 0;

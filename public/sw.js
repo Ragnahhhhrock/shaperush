@@ -1,6 +1,6 @@
-const CACHE = 'shaperush-v18';
+const CACHE = 'shaperush-v19';
 const SHELL = ['/', '/game.js', '/site.webmanifest', '/icon-192.png', '/icon-512.png', '/icon.svg', '/badge.svg',
-  '/fonts/audiowide-latin-400-normal.woff2', '/fonts/rajdhani-latin-500-normal.woff2', '/fonts/rajdhani-latin-700-normal.woff2', '/lightmap.json'];
+  '/fonts/audiowide-latin-400-normal.woff2', '/fonts/rajdhani-latin-500-normal.woff2', '/fonts/rajdhani-latin-700-normal.woff2', '/fonts/mrdafoe-latin-400-normal.woff2', '/lightmap.json'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
