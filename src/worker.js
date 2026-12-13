@@ -9,6 +9,9 @@ const MAX_TALLY_PER_HOUR = 4000;     // shapes one IP can add per hour (a real p
 const BLOCKED = /(fuck|shit|cunt|nigg|fagg|rape|nazi|hitler)/i;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const GROUP_RE = /^[A-Z0-9]{4,8}$/;
+// Shape Recall (/recall/): one passed round is worth at most ~505 points (100% match, full timer, x2 combo).
+const RECALL_MAX_PER_PASS = 520;
+const RECALL_MIN_ROUND_SEC = 2.5; // shortest memorise time plus both flips
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -30,6 +33,8 @@ function ensureSchema(env) {
         env.DB.prepare('CREATE TABLE IF NOT EXISTS counter (id INTEGER PRIMARY KEY CHECK (id = 1), shapes INTEGER NOT NULL DEFAULT 0)'),
         env.DB.prepare('INSERT OR IGNORE INTO counter (id, shapes) VALUES (1, 0)'),
         env.DB.prepare('CREATE TABLE IF NOT EXISTS tally_ip (ip TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, hour))'),
+        env.DB.prepare('CREATE TABLE IF NOT EXISTS recall_scores (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, score INTEGER NOT NULL, rounds INTEGER NOT NULL, passed INTEGER NOT NULL, created INTEGER NOT NULL, ip TEXT NOT NULL)'),
+        env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_recall_score ON recall_scores(score DESC, created ASC)'),
       ]);
       const info = await env.DB.prepare('PRAGMA table_info(sessions)').all();
       const cols = info.results.map((r) => r.name);
@@ -83,6 +88,13 @@ async function total(env) {
   return r ? r.shapes : 0;
 }
 
+async function topRecall(env, limit = 5) {
+  const { results } = await env.DB.prepare(
+    'SELECT name, score, rounds, created FROM recall_scores ORDER BY score DESC, created ASC LIMIT ?'
+  ).bind(limit).all();
+  return results.map((r, i) => ({ rank: i + 1, name: r.name, score: r.score, rounds: r.rounds, created: r.created }));
+}
+
 function originOk(req) {
   const o = req.headers.get('origin');
   if (!o) return false;
@@ -109,6 +121,10 @@ export default {
         const since = url.searchParams.get('range') === 'week' ? now - 7 * 86400_000 : 0;
         return json({ scores: await top(env, 20, since) });
       }
+      if (url.pathname === '/api/recall/scores') {
+        const n = Math.min(20, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 5));
+        return json({ scores: await topRecall(env, n) });
+      }
       if (url.pathname === '/api/daily') {
         const q = url.searchParams.get('day');
         const day = q && DAY_RE.test(q) ? q : utcDay(now);
@@ -131,7 +147,7 @@ export default {
 
     if (url.pathname === '/api/start') {
       const b = (await readJson(req)) || {};
-      const mode = b.mode === 'daily' ? 'daily' : 'endless';
+      const mode = b.mode === 'daily' ? 'daily' : b.mode === 'recall' ? 'recall' : 'endless';
       const hourAgo = now - 3600_000;
       const n = await env.DB.prepare('SELECT COUNT(*) AS c FROM sessions WHERE ip = ? AND started > ?').bind(ip, hourAgo).first();
       if (n.c >= MAX_SESSIONS_PER_HOUR) return json({ error: 'Too many games. Try again later.' }, 429);
@@ -175,6 +191,7 @@ export default {
 
       const s = await env.DB.prepare('SELECT started, used, ip, mode, day FROM sessions WHERE id = ?').bind(b.token).first();
       if (!s || s.used || s.ip !== ip) return json({ error: 'That game has already been submitted.' }, 409);
+      if (s.mode === 'recall') return json({ error: 'Score rejected.' }, 422);
       const secs = (now - s.started) / 1000;
       if (secs < MIN_PLAY_SEC || score > secs * MAX_PER_SEC || score > cleared * MAX_PER_CLEAR || level > 2 + Math.floor(secs / 20) || cleared > secs * 3 + 3)
         return json({ error: 'Score rejected.' }, 422);
@@ -204,6 +221,33 @@ export default {
         .bind(name, score, level, cleared, now, ip).run();
       const better = await env.DB.prepare('SELECT COUNT(*) AS c FROM scores WHERE score > ?').bind(score).first();
       return json({ ok: true, name, mode: 'endless', rank: better.c + 1, scores: await top(env) });
+    }
+
+    if (url.pathname === '/api/recall/scores') {
+      const b = await readJson(req);
+      if (!b) return json({ error: 'Bad request' }, 400);
+      const name = cleanName(b.name);
+      const score = Number.isInteger(b.score) ? b.score : -1;
+      const rounds = Number.isInteger(b.rounds) ? b.rounds : -1;
+      const passed = Number.isInteger(b.passed) ? b.passed : -1;
+      if (!name) return json({ error: 'Pick a different name (1 to 12 letters or numbers).' }, 400);
+      if (typeof b.token !== 'string' || score < 1 || passed < 1 || passed > 10_000 || rounds < passed || rounds > passed + 3)
+        return json({ error: 'Bad request' }, 400);
+
+      const recent = await env.DB.prepare('SELECT COUNT(*) AS c FROM sessions WHERE ip = ? AND started > ? AND used = 1').bind(ip, now - 3600_000).first();
+      if (recent.c >= MAX_SUBMITS_PER_HOUR) return json({ error: 'Too many submissions. Try again later.' }, 429);
+
+      const s = await env.DB.prepare('SELECT started, used, ip, mode FROM sessions WHERE id = ?').bind(b.token).first();
+      if (!s || s.used || s.ip !== ip || s.mode !== 'recall') return json({ error: 'That game has already been submitted.' }, 409);
+      const secs = (now - s.started) / 1000;
+      if (score > passed * RECALL_MAX_PER_PASS || secs < rounds * RECALL_MIN_ROUND_SEC) return json({ error: 'Score rejected.' }, 422);
+
+      const used = await env.DB.prepare('UPDATE sessions SET used = 1 WHERE id = ? AND used = 0').bind(b.token).run();
+      if (!used.meta.changes) return json({ error: 'That game has already been submitted.' }, 409);
+      await env.DB.prepare('INSERT INTO recall_scores (name, score, rounds, passed, created, ip) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(name, score, rounds, passed, now, ip).run();
+      const better = await env.DB.prepare('SELECT COUNT(*) AS c FROM recall_scores WHERE score > ?').bind(score).first();
+      return json({ ok: true, name, rank: better.c + 1, scores: await topRecall(env) });
     }
 
     return json({ error: 'Not found' }, 404);

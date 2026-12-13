@@ -35,7 +35,7 @@ body::before{content:"";position:fixed;left:46px;top:0;bottom:0;width:2px;backgr
 .hud .lives{letter-spacing:2px;color:var(--red);font-size:30px}
 .hud .sp{flex:1}.hud .combo{color:var(--green)}
 .pbtn{pointer-events:auto;width:44px;height:44px;border-radius:50% 46% 52% 48%;border:3px solid var(--ink);background:var(--card);color:var(--ink);font:700 20px/1 "Caveat",cursive;cursor:pointer}
-.ov{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:rgba(243,234,212,.72);backdrop-filter:blur(2px)}
+.ov{position:fixed;inset:0;display:grid;place-items:center;padding:24px 20px;background:rgba(243,234,212,.72);backdrop-filter:blur(2px);overflow-y:auto;overscroll-behavior:contain}
 .ov[hidden]{display:none}
 .panel{position:relative;width:min(400px,100%);background:var(--card) repeating-linear-gradient(transparent 0,transparent 30px,var(--rule) 30px,var(--rule) 31px);border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.25),0 14px 28px rgba(60,40,10,.3);padding:34px 24px 24px;text-align:center;transform:rotate(-1deg)}
 .panel::before{content:"";position:absolute;left:50%;top:-13px;width:96px;height:26px;margin-left:-48px;background:rgba(220,200,120,.75);transform:rotate(-3deg)}
@@ -62,19 +62,45 @@ body::before{content:"";position:fixed;left:46px;top:0;bottom:0;width:2px;backgr
 .verdict p{margin:0 0 14px;font-size:21px}
 .verdict .go{min-height:54px;font-size:26px;background:var(--card)}
 .other{display:block;margin-top:12px;color:var(--blue);font-size:18px}
+.hud[hidden]{display:none}
+.tut{display:block;width:100%;max-width:300px;height:auto;aspect-ratio:300/190;margin:8px auto 0}
+.steps{display:flex;justify-content:center;gap:6px;margin:2px 0 14px;padding:0;list-style:none;font-size:18px;color:var(--soft)}
+.steps li{padding:0 8px;border-radius:10px 14px 9px 12px;transition:background .2s,color .2s}
+.steps li.on{background:var(--sun);color:var(--ink)}
+.board{margin:16px 0 0;text-align:left}
+.board h2{font:700 30px/1 "Caveat",cursive;margin:0 0 6px;text-align:center}
+.board ol{margin:0;padding:0;list-style:none}
+.board li{display:flex;gap:10px;align-items:baseline;padding:2px 6px;margin:0;font-size:20px;border-bottom:1px dashed var(--grid)}
+.board li b{width:22px;font:700 24px/1 "Caveat",cursive;color:var(--soft)}
+.board li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board li i{font:700 26px/1 "Caveat",cursive;font-style:normal;font-variant-numeric:tabular-nums}
+.board li.me{background:rgba(255,216,77,.55)}
+.board .empty{color:var(--soft);text-align:center;border:0}
+.sub{margin:0 0 16px}
+.sub p{margin:0 0 8px}
+.sub form{display:flex;gap:8px}
+.sub input{flex:1;min-height:52px;border:3px solid var(--ink);border-radius:8px 14px 10px 12px;background:var(--card);font:400 24px "Patrick Hand",cursive;padding:0 12px;color:var(--ink);-webkit-user-select:text;user-select:text}
+.sub .go{width:auto;padding:0 16px;font-size:24px;min-height:52px}
+.sub small{display:block;color:var(--soft);font-size:17px;margin-top:6px;min-height:1.2em}
+.row{display:flex;gap:10px;margin-top:10px}.row .go{font-size:24px;min-height:52px}
+.snd{background:none;border:0;color:var(--blue);font:400 18px "Patrick Hand",cursive;cursor:pointer;margin-top:10px;padding:4px 8px}
 </style></head><body>
 <noscript><p style="padding:24px">Shape Recall needs JavaScript. Turn it on to play.</p></noscript>
 <canvas id="cv" role="img" aria-label="Shape Recall game board. An index card of shapes is shown, then flips blank. Draw the shapes from memory with your finger."></canvas>
-<div class="hud"><span class="lives" id="lives">♥♥♥</span><span>Round <b id="rnd">1</b></span><span class="sp"></span><span class="combo" id="combo"></span><b id="score">0</b><button class="pbtn" id="pause" aria-label="Pause">II</button></div>
+<div class="hud" id="hud" hidden><span class="lives" id="lives">♥♥♥</span><span>Round <b id="rnd">1</b></span><span class="sp"></span><span class="combo" id="combo"></span><b id="score">0</b><button class="pbtn" id="pause" aria-label="Pause">II</button></div>
 
 <div class="ctl" id="ctl" hidden><button class="go alt" id="clear">Clear</button><button class="go" id="done">Done</button></div>
 <div class="verdict" id="verdict" role="status" hidden><h2 id="vw"></h2><p id="vd"></p><button class="go" id="next">Next round</button></div>
 
 <div class="ov" id="menu"><div class="panel">
 <h1>Shape Recall<span>Memorise it. Draw it.</span></h1>
-<ol><li>A card shows one or more shapes. Memorise it before it flips.</li><li>The card goes blank. Draw the shapes from memory before time runs out.</li><li>Every shape has to look roughly right. Miss and you lose a heart. Lose 3 and it's game over.</li></ol>
+<canvas class="tut" id="tut" width="300" height="190" role="img" aria-label="How to play: a card shows a shape, flips blank, a pencil draws the shape from memory, and it gets a red tick."></canvas>
+<ol class="steps" id="steps" aria-label="How to play"><li>1 Memorise</li><li>2 Draw it</li><li>3 Get marked</li></ol>
+<p class="sub" style="margin:-6px 0 14px;font-size:18px;color:var(--soft)">Shapes only need to be roughly right. Miss 3 and it's over.</p>
 <button class="go" id="play">Play</button>
 <p class="best" id="bestM"></p>
+<div class="board" id="boardM"><h2>Top 5</h2><ol id="top5"><li class="empty">Loading scores…</li></ol></div>
+<button class="snd" id="musM" type="button">Music: on</button>
 <a class="other" href="/">Also play Shape Rush</a>
 <p class="badge"><a class="bimg" href="https://30products30days.com" rel="noopener"><img src="/badge.svg" width="260" height="44" alt="Part of 30 Products 30 Days"></a><br><a href="/privacy">Privacy</a></p>
 </div></div>
@@ -82,13 +108,17 @@ body::before{content:"";position:fixed;left:46px;top:0;bottom:0;width:2px;backgr
 <div class="ov" id="over" hidden><div class="panel">
 <h1>Game over</h1>
 <div class="stats"><div><b id="fs">0</b><small>score</small></div><div><b id="fp">0</b><small>passed</small></div><div><b id="fa">0%</b><small>avg match</small></div></div>
+<div class="sub" id="sub" hidden><p id="subp">You made the Top 5! Add your name:</p><form id="subf"><input id="name" maxlength="12" autocomplete="nickname" placeholder="Your name" aria-label="Your name" required><button class="go" id="subbtn" type="submit">Save</button></form><small id="subm"></small></div>
 <button class="go" id="again">Play again</button>
+<div class="row"><button class="go alt" id="menuO">Menu</button></div>
 <p class="best" id="bestO"></p>
 <a class="other" href="/">Also play Shape Rush</a>
 </div></div>
 
-<div class="ov" id="paused" hidden><div class="panel"><h1>Paused</h1><p>The card timer is stopped.</p><button class="go" id="resume">Resume</button></div></div>
+<div class="ov" id="paused" hidden><div class="panel"><h1>Paused</h1><p>The card timer is stopped.</p><button class="go" id="resume">Resume</button><div class="row"><button class="go alt" id="quit">Quit to menu</button></div><button class="snd" id="musP" type="button">Music: on</button></div></div>
 
 <script src="/recall/judge.js"></script>
+<script src="/recall/music.js"></script>
+<script src="/recall/tutorial.js"></script>
 <script src="/recall/game.js"></script>
 </body></html>

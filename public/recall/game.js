@@ -26,7 +26,9 @@ const FLIP = reduce ? .01 : .45;
 let st = 'menu', paused = false, ph = 0;
 let round = 1, lives = 3, score = 0, combo = 0, passed = 0, accSum = 0, played = 0;
 let card = null, ink = [], drawing = null, res = null, memT = 3, drawT = 8, fx = [];
-let best = 0; try { best = +localStorage.getItem('shaperecall-best') || 0; } catch (e) {}
+let best = 0, myName = ''; try { best = +localStorage.getItem('shaperecall-best') || 0; myName = localStorage.getItem('shaperecall-name') || ''; } catch (e) {}
+let token = null, top = null, lastRun = null;
+const Music = window.RecallMusic, Tut = window.RecallTutorial;
 
 const geo = () => { const room = H - 64 - 78 - 210, C = Math.max(180, Math.min(W - 32, 380, room)); return { C, x: (W - C) / 2, y: 64 + 78 + Math.max(0, (room - C) / 2) }; };
 /* template space (0..100) to screen */
@@ -59,8 +61,12 @@ function setUI() {
 
 function start() {
   round = 1; lives = 3; score = 0; combo = 0; passed = 0; accSum = 0; played = 0; fx = [];
-  $('menu').hidden = $('over').hidden = $('paused').hidden = true; paused = false;
+  $('menu').hidden = $('over').hidden = $('paused').hidden = true; paused = false; $('hud').hidden = false; Tut && Tut.stop();
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } else if (ac.state === 'suspended') ac.resume();
+  Music && Music.start(ac);
+  token = null;
+  fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'recall' }) })
+    .then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.token) token = j.token; }).catch(() => {});
   ev('game_start', { game: 'recall', best_score: best });
   startRound();
 }
@@ -77,7 +83,7 @@ function startRound() {
 
 function finishDraw() {
   if (st !== 'draw') return;
-  drawing = null;
+  drawing = null; Music && Music.setTense(false);
   const left = Math.max(0, drawT - ph);
   res = judge(ink.filter(s => s.length > 1), card);
   played++; accSum += res.acc;
@@ -112,13 +118,15 @@ function next() {
   round++; startRound();
 }
 function gameOver() {
-  st = 'over'; setUI();
+  st = 'over'; setUI(); Music && Music.stop(); $('hud').hidden = true;
+  lastRun = { score, rounds: round, passed, token };
   const avg = played ? Math.round(accSum / played) : 0;
   const isBest = score > best && score > 0;
   if (isBest) { best = score; try { localStorage.setItem('shaperecall-best', best); } catch (e) {} }
   $('fs').textContent = score; $('fp').textContent = passed; $('fa').textContent = avg + '%';
   $('bestO').textContent = isBest ? 'New best score!' : `Best: ${best}`;
   $('over').hidden = false; beep(160, .4, 'sawtooth', .1);
+  offerSubmit();
   ev('game_over', { game: 'recall', score, rounds: round, passed, avg_accuracy: avg, new_best: isBest ? 1 : 0 });
 }
 
@@ -137,7 +145,7 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 $('clear').onclick = () => { if (st !== 'draw') return; ink = []; drawing = null; setUI(); };
 $('done').onclick = finishDraw;
 $('next').onclick = next;
-addEventListener('keydown', e => { if (e.key !== 'Enter' || paused) return; if (st === 'draw' && ink.some(s => s.length > 1)) finishDraw(); else if (st === 'result') next(); });
+addEventListener('keydown', e => { if (e.key !== 'Enter' || paused || e.target.tagName === 'INPUT') return; if (st === 'draw' && ink.some(s => s.length > 1)) finishDraw(); else if (st === 'result') next(); });
 
 /* loop */
 let last = performance.now();
@@ -147,7 +155,7 @@ function update(dt) {
   if (paused) return;
   ph += dt;
   if (st === 'show' && ph >= memT) { st = 'flip'; ph = 0; beep(330, .06); }
-  else if (st === 'flip' && ph >= FLIP) { st = 'draw'; ph = 0; setUI(); }
+  else if (st === 'flip' && ph >= FLIP) { st = 'draw'; ph = 0; setUI(); Music && Music.setTense(true); }
   else if (st === 'draw' && ph >= drawT) finishDraw();
   else if (st === 'reveal' && ph >= FLIP) { st = 'result'; ph = 0; showVerdict(); }
 }
@@ -226,12 +234,66 @@ function render() {
 requestAnimationFrame(frame);
 
 /* pause + buttons */
-const pause = () => { if (!['show', 'flip', 'draw', 'reveal'].includes(st) || paused) return; paused = true; drawing = null; $('paused').hidden = false; ev('game_pause', { game: 'recall', round }); };
+const pause = () => { if (!['show', 'flip', 'draw', 'reveal', 'result'].includes(st) || paused) return; paused = true; drawing = null; Music && Music.pause(); $('paused').hidden = false; $('resume').focus({ preventScroll: true }); ev('game_pause', { game: 'recall', round }); };
 $('pause').onclick = pause;
-$('resume').onclick = () => { paused = false; $('paused').hidden = true; last = performance.now(); };
+$('resume').onclick = () => { paused = false; $('paused').hidden = true; last = performance.now(); Music && Music.resume(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape' || e.key === 'p') { if (paused) $('resume').click(); else pause(); } });
+function goMenu() {
+  st = 'menu'; paused = false; card = null; ink = []; drawing = null; res = null; Music && Music.stop();
+  for (const id of ['over', 'paused', 'hud']) $(id).hidden = true; setUI();
+  $('menu').hidden = false; $('bestM').textContent = best ? `Your best: ${best}` : '';
+  Tut && Tut.play(); loadTop();
+}
+$('quit').onclick = () => { ev('game_quit', { game: 'recall', round, score }); goMenu(); };
+$('menuO').onclick = goMenu;
 $('play').onclick = start; $('again').onclick = start;
-$('bestM').textContent = best ? `Best: ${best}` : 'Tip: shapes only need to be roughly right';
+
+/* music toggle, on the menu and in the pause panel */
+function syncMusic() { for (const id of ['musM', 'musP']) $(id).textContent = `Music: ${Music && Music.on ? 'on' : 'off'}`; }
+for (const id of ['musM', 'musP']) $(id).onclick = () => {
+  if (!Music) return; Music.setOn(!Music.on); syncMusic();
+  if (Music.on && st !== 'menu' && st !== 'over') { Music.start(ac); if (paused) Music.pause(); }
+  ev('music_toggle', { game: 'recall', on: Music.on ? 1 : 0 });
+};
+syncMusic();
+
+/* Top 5 board (Cloudflare Worker + D1, see src/worker.js) */
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderTop(list, mine) {
+  const ol = $('top5');
+  if (!list) { ol.innerHTML = '<li class="empty">Scores are offline right now.</li>'; return; }
+  if (!list.length) { ol.innerHTML = '<li class="empty">No scores yet. Be the first!</li>'; return; }
+  ol.innerHTML = list.slice(0, 5).map(r => `<li${mine && r.name === mine.name && r.score === mine.score ? ' class="me"' : ''}><b>${r.rank}</b><span>${esc(r.name)}</span><i>${r.score}</i></li>`).join('');
+}
+let mineHi = null;
+async function loadTop() {
+  try { const r = await fetch('/api/recall/scores?limit=5', { cache: 'no-store' }); if (!r.ok) throw 0; top = (await r.json()).scores; renderTop(top, mineHi); }
+  catch (e) { if (!top) renderTop(null); }
+}
+function qualifies(sc) { return sc > 0 && (!top || top.length < 5 || sc > top[Math.min(4, top.length - 1)].score); }
+function offerSubmit() {
+  const box = $('sub'); box.hidden = true; $('subf').hidden = false; $('subp').textContent = 'You made the Top 5! Add your name:'; $('subm').textContent = ''; $('subbtn').disabled = false;
+  if (!lastRun.score || !lastRun.passed) return;
+  const show = () => { if (st !== 'over' || !qualifies(lastRun.score)) return; $('name').value = myName; box.hidden = false; };
+  if (top) show(); else loadTop().then(show);
+}
+$('subf').onsubmit = async e => {
+  e.preventDefault(); const name = $('name').value.trim(); if (!name) return;
+  if (!lastRun.token) { $('subm').textContent = "Couldn't reach the scoreboard for this game."; return; }
+  $('subbtn').disabled = true; $('subm').textContent = 'Saving…';
+  try {
+    const r = await fetch('/api/recall/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: lastRun.token, name, score: lastRun.score, rounds: lastRun.rounds, passed: lastRun.passed }) });
+    const j = await r.json();
+    if (!r.ok) { $('subm').textContent = j.error || 'Score not saved.'; $('subbtn').disabled = r.status === 409; return; }
+    myName = j.name; try { localStorage.setItem('shaperecall-name', myName); } catch (e2) {}
+    top = j.scores; mineHi = { name: j.name, score: lastRun.score };
+    $('subp').textContent = j.rank <= 5 ? `Saved! You're #${j.rank}.` : `Saved as #${j.rank}.`;
+    $('subf').hidden = true; $('subm').textContent = 'Tap Menu to see the Top 5.';
+    ev('score_submit', { game: 'recall', score: lastRun.score, rank: j.rank });
+  } catch (e2) { $('subm').textContent = "Couldn't reach the scoreboard. Try again."; $('subbtn').disabled = false; }
+};
+goMenu();
 document.querySelectorAll('.badge a.bimg').forEach(a => a.addEventListener('click', () => ev('badge_click', { game: 'recall' })));
-hud(); setUI();
+hud();
 })();
