@@ -47,6 +47,13 @@ Other unlockable themes (Sunset, Ice, Matrix) recolour the same scene from their
 ## Components
 Scene, hit line (4px pink with glow), lane lines (2px lane colour), shape card, HUD (lives, level, combo, score), panel, logo (chrome "Shape", neon script "Rush", cyan tagline; the script flickers on), primary button, 44px icon button, toast, footer badge.
 
+## Brand assets
+- App icon (`icon.svg`, `icon-192.png`, `icon-512.png`): rounded square (104 on 512), striped sunset sun on a pink grid horizon, circled by a hand-drawn cyan stroke with a gap at the top right, like a player drawing the circle.
+- Apple touch icon (180px): the same icon full bleed; iOS rounds the corners.
+- Favicon (`favicon.ico`, 16/32/48): simplified mark with no grid: sun, one pink horizon bar, thick cyan stroke.
+- Share image (`og-image.png`, 1200x630, used for Open Graph and the Twitter large card): synthwave scene, chrome "SHAPE" with neon script "Rush" over the sun, a cyan circle card and an orange triangle card tilted either side, cyan tagline and URL on the grid floor. Bump the `?v=` query on the meta tags when it changes so link previews refresh.
+- Promo video: 15s portrait, title card on the scene, gameplay clips with sunset-gradient captions that glitch in, end card with the URL.
+
 ## Rules
 - Dark only. Respect prefers-reduced-motion.
 - Every page: title, description, canonical, Open Graph, Twitter card, theme-color (#10042a), favicon set.
