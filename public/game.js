@@ -116,9 +116,9 @@ function drawScene(phase, pulse, dim) {
   const hzg = ctx.createLinearGradient(0, hz, 0, hz + depth * 0.22); hzg.addColorStop(0, rgba(col.card, 0.85)); hzg.addColorStop(1, rgba(col.card, 0)); // haze at the horizon
   ctx.fillStyle = hzg; ctx.fillRect(0, hz, W, depth * 0.22);
   ctx.restore();
-  drawEq(hz);
   ctx.strokeStyle = rgba(col.red, 0.9); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(W, hz); ctx.stroke();
   if (dim > 0) { ctx.fillStyle = rgba(col.bg, dim); ctx.fillRect(0, 0, W, H); }
+  drawEq(hz); // above the dimming so it stays vivid, still behind the cards
 }
 addEventListener('resize', resize);
 /* ---------- equalizer: LED bars on the horizon, bass in the middle, mirrored out to the edges, with a reflection on the floor ---------- */
@@ -129,6 +129,10 @@ function stepEq(dt, t) { // t: seconds into the track, or -1 when no music is pl
   for (let b = 0; b < 16; b++) {
     let tgt = 0;
     if (A && t >= 0 && b < n) { const fr = t * LM.fps, i = Math.min(A.length / n - 2, Math.floor(fr)), k = fr - i; tgt = (A[i * n + b] * (1 - k) + A[(i + 1) * n + b] * k) / 255; }
+    else if (LM && LM.env && t >= 0) { // no baked spectrum: spread the three band envelopes across the bars
+      const E = LM.env, i = Math.min(E.low.length - 1, Math.floor(t * LM.fps)), u = b / 15, w = (a) => Math.max(0, 1 - Math.abs(u - a) * 2.2);
+      tgt = Math.min(1, (E.low[i] * w(0) + E.mid[i] * w(0.45) + E.high[i] * w(1)) / 255 * (0.75 + 0.25 * Math.sin(t * (7 + b * 1.3) + b)));
+    }
     const v = eq.v[b]; eq.v[b] = v + (tgt - v) * Math.min(1, dt * (tgt > v ? 28 : 7)); // fast attack, slower fall
     eq.pk[b] = Math.max(eq.v[b], eq.pk[b] - dt * 0.45); any = Math.max(any, eq.pk[b]);
   }
@@ -149,7 +153,7 @@ function drawEq(hz) {
       if (eq.pk[b] > 0.04) caps.rect(x, py, w, Math.max(2, seg * 0.5));
     }
   }
-  ctx.fillStyle = gr; ctx.globalAlpha = 0.72; ctx.fill(bars);
+  ctx.fillStyle = gr; ctx.globalAlpha = 0.62; ctx.fill(bars);
   ctx.fillStyle = col.ink; ctx.globalAlpha = 0.55; ctx.fill(caps);
   ctx.beginPath(); ctx.rect(0, hz, W, H - hz); ctx.clip(); // reflection on the floor
   ctx.translate(0, 2 * hz); ctx.scale(1, -1); ctx.fillStyle = gr; ctx.globalAlpha = 0.16; ctx.fill(bars);
@@ -233,10 +237,11 @@ const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch
 const bpmFor = (lv, zen) => (zen ? 84 : Math.min(150, 96 + (lv - 1) * 6));
 /* ---------- music: the Shape Rush anthem, looped, plus its light map ---------- */
 const TRACK = '/shape-rush-anthem.mp3', LAT = 0.06; // LAT: audio output latency, so lights land with what you hear
+const LMURL = '/lightmap.json?v=2'; // bump when the map changes, so no browser keeps an old copy
 let LM = null, lmBusy = false; // light map: bpm, beat phase, kick/snare/hat onsets, 30 fps band envelopes
 function loadMap() {
   if (LM || lmBusy) return; lmBusy = true;
-  fetch('/lightmap.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.env) { if (j.spec) try { j.specA = Uint8Array.from(atob(j.spec), (ch) => ch.charCodeAt(0)); } catch (e) {} LM = j; } }).catch(() => {}).finally(() => { lmBusy = false; });
+  fetch(LMURL).then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.env) { if (j.spec) try { j.specA = Uint8Array.from(atob(j.spec), (ch) => ch.charCodeAt(0)); } catch (e) {} LM = j; } }).catch(() => {}).finally(() => { lmBusy = false; });
 }
 const music = {
   el: null, on: false, held: false, mode: 'audio', t0: 0, lastCT: -1, lastWall: 0, lastT: 0, fadeTimer: 0,
