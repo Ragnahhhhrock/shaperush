@@ -8,6 +8,7 @@ CSS = '''
 #th .big em{font-style:italic;color:#ffd23d;text-shadow:0 0 8px #ff9a3c,0 0 24px #ff9a3c,4px 4px 0 #ff2d95}
 #th .url{color:#c9fbff;text-shadow:0 0 10px #00e5ff;letter-spacing:.04em}
 #th .logo{margin:0}
+#th .logo,#th .logo *{animation:none!important;opacity:1!important}
 '''
 LAND = '''<div id="th"><div class="bg"></div>
 <div class="phone" style="left:70px;top:40px;width:360px;height:640px;transform:rotate(-4deg)"></div>
@@ -45,5 +46,18 @@ async def side():
           document.body.insertAdjacentHTML('beforeend', html); document.querySelector('#th .slot').appendChild(document.querySelector('.logo').cloneNode(true)); }''', [CSS, SIDE])
         await pg.evaluate('document.fonts.ready'); await pg.wait_for_timeout(500)
         await pg.screenshot(path='side.png', omit_background=True); await b.close()
+PORT = '''<div id="th" style="background:transparent">
+<div style="position:absolute;left:0;right:0;top:22px;text-align:center"><div class="slot" style="transform:scale(.82);transform-origin:top center"></div></div>
+<div style="position:absolute;left:79.5px;top:193px;width:240px;height:427px;border:3px solid #00e5ff;border-radius:14px;box-shadow:0 0 18px #00e5ff,0 0 44px rgba(255,45,149,.55)"></div>
+<div class="big" style="position:absolute;left:0;right:0;top:640px;text-align:center;font-size:21px;white-space:nowrap">DRAW TO THE <em>DRUM &amp; BASS</em></div>
+<div class="url" style="position:absolute;left:0;right:0;top:678px;text-align:center;font-size:21px">shaperush.me <span style="font:700 15px Rajdhani,sans-serif;letter-spacing:.2em;margin-left:8px">FREE · NO DOWNLOAD</span></div></div>'''
+async def port():
+    async with async_playwright() as pw:
+        b = await pw.chromium.launch(); pg = await b.new_page(viewport={'width': 405, 'height': 720}, device_scale_factor=1080 / 405)
+        await pg.goto('http://localhost:8765/'); await pg.wait_for_timeout(1200)
+        await pg.evaluate('''([css, html]) => { const s = document.createElement('style'); s.textContent = css + 'html,body{background:transparent!important}body>*:not(#th){display:none!important}'; document.head.appendChild(s);
+          document.body.insertAdjacentHTML('beforeend', html); document.querySelector('#th .slot').appendChild(document.querySelector('.logo').cloneNode(true)); }''', [CSS, PORT])
+        await pg.evaluate('document.fonts.ready'); await pg.wait_for_timeout(500)
+        await pg.screenshot(path='port.png', omit_background=True); await b.close()
 import sys
-asyncio.run(side() if 'side' in sys.argv else main())
+asyncio.run(side() if 'side' in sys.argv else port() if 'port' in sys.argv else main())
