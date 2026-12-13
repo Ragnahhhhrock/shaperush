@@ -1,3 +1,6 @@
 site/
 *.mp4
 still_*.jpg
+raw/
+supers/
+ed_*.jpg

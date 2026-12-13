@@ -34,7 +34,7 @@ The menu plays a silent demo behind the panel: cards fall and a ghost finger dra
 - Endless and untimed challenges ramp slowly so a typical run lasts about as long as the track (3:45); Daily (90 s) and Zen keep their original pacing. `node tools/difficulty-sim.js` runs the bot-player simulation used to pick `T_GAP` and `T_FALL` in `game.js`.
 
 ## Promo video
-`tools/promo/` films the real game in headless Chromium at 1080x1920 with a stepped clock (music, lights and equalizer stay in sync) and a ghost player: `python3 prep.py`, serve `site/` on port 8765, then `python3 film.py` (or `film.py stills` for a few test frames). It writes A/B/C scene files; join them and add the anthem from 41.555 s with ffmpeg.
+`tools/promo/` films the real game in headless Chromium at 1080x1920 with a stepped clock (music, lights and equalizer stay in sync) and a ghost player. Run `python3 prep.py` and serve `site/` on port 8765. The beat-cut edit: `raw.py` records menu, about 46 s of gameplay with a per-frame log, and the end card (`end.py` re-records just the end card), `supers.py` renders the captions, and `edit.py` cuts it all to the anthem's 132 BPM grid (zoom punches on kicks, flashes, RGB split, glitch, caption slams). Mux the anthem from 41.555 s. `film.py` is the older single-take version.
 
 ## Development
 `npx wrangler dev` runs the Worker and static assets locally. The Worker creates and migrates its D1 tables on first request (see `ensureSchema` in `src/worker.js`); `schema.sql` mirrors the result.
