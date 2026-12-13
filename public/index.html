@@ -56,7 +56,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 .panel h1 span{display:block;font-size:.45em;color:var(--soft);margin-top:6px;font-family:"Rajdhani",sans-serif}
 .panel h2{font:400 18px "Audiowide",sans-serif;margin:16px 0 8px;color:var(--blue);text-align:left}
 .how{margin:4px 0 14px;border:2px solid var(--grid);border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--bg) 70%,transparent)}
-#howCv{display:block;width:100%;height:196px}
+#how img{display:block;width:100%;height:auto;aspect-ratio:465/294;background:#0b0618}
 .go{width:100%;min-height:58px;border:2px solid var(--ink);border-radius:10px;background:var(--red);color:#0b0618;font:400 22px "Audiowide",sans-serif;cursor:pointer;box-shadow:4px 4px 0 var(--blue)}
 .go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--blue)}
 .go:focus-visible,.pbtn:focus-visible,.tab:focus-visible,.lnk:focus-visible,.item button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
@@ -128,7 +128,7 @@ body{background:var(--bg);color:var(--ink);font:500 19px/1.4 "Rajdhani",system-u
 <h1>Shape Rush<span>Draw it before it lands</span></h1>
 <p class="world" id="world" hidden aria-live="polite"><b id="worldN">0</b>shapes drawn by players worldwide</p>
 <div class="chips"><span class="chip" id="chStreak"></span><span class="chip" id="chSparks"></span></div>
-<div class="how" id="how"><canvas id="howCv" role="img" aria-label="Demo: a shape card slides down toward the hit line while a finger draws the same shape anywhere on the screen. The card clears in a burst. If a card crosses the line you lose a heart, and three lost hearts ends the game."></canvas></div>
+<div class="how" id="how"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/how-still.png"><img src="/how.gif" width="465" height="294" decoding="async" alt="Demo: a shape card slides down toward the hit line while a finger draws the same shape anywhere on the screen. The card clears in a burst. If a card crosses the line you lose a heart, and three lost hearts ends the game."></picture></div>
 <button class="go" id="play">Play</button>
 <button class="go alt" id="hsbtn">High scores</button>
 <p class="note gold" id="weekly"></p>

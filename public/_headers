@@ -18,6 +18,12 @@
 /index.html
   Cache-Control: no-cache
 
+/how.gif
+  Cache-Control: public, max-age=604800
+
+/how-still.png
+  Cache-Control: public, max-age=604800
+
 /shape-rush-anthem.mp3
   Cache-Control: public, max-age=604800
 
