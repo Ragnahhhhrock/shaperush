@@ -2,7 +2,7 @@ window.__ov = (() => {
   const css = document.createElement('style');
   css.textContent = `
   #pv{position:fixed;inset:0;pointer-events:none;z-index:9999;font-family:"Audiowide",sans-serif}
-  #pv .cap{position:absolute;left:0;right:0;top:85.5%;text-align:center;opacity:0;transition:none}
+  #pv .cap{position:absolute;left:0;right:0;top:50%;margin-top:-58px;padding:20px 0 22px;text-align:center;opacity:0;transition:none;background:linear-gradient(90deg,rgba(16,4,42,0),rgba(16,4,42,.62) 18%,rgba(16,4,42,.62) 82%,rgba(16,4,42,0))}
   #pv .cap b{display:block;font-size:38px;font-style:italic;letter-spacing:.03em;color:#fff3fb;text-shadow:0 0 6px #ff2d95,0 0 18px #ff2d95,3px 3px 0 #00e5ff;font-weight:400}
   #pv .cap i{display:block;font:700 19px "Rajdhani",sans-serif;font-style:normal;letter-spacing:.22em;text-transform:uppercase;color:#c9fbff;text-shadow:0 0 8px #00e5ff;margin-top:6px}
   #pv .tap{position:absolute;border-radius:50%;border:4px solid #fff;box-shadow:0 0 18px #00e5ff;opacity:0}
