@@ -69,9 +69,22 @@ tot = sum(resamp(env[k]) / (np.percentile(env[k], 99) + 1e-9) for k in bands) / 
 kern = np.ones(OUT_FPS * 4) / (OUT_FPS * 4)
 sec = np.convolve(tot, kern, 'same'); sec = (sec - sec.min()) / (sec.max() - sec.min() + 1e-9)
 out['sec'] = np.clip(sec * 255, 0, 255).astype(int).tolist()
+# equalizer: 16 log-spaced bands (40 Hz to 12 kHz), 30 fps, each band 0..255 (98th percentile = 255),
+# packed frame by frame as base64 bytes: frame i, band b is byte i * SPEC_N + b
+import base64
+SPEC_N = 16
+edges = np.geomspace(40, 12000, SPEC_N + 1)
+spec = np.zeros((n, SPEC_N))
+for b in range(SPEC_N):
+    sel = (f >= edges[b]) & (f < edges[b + 1])
+    if not sel.any(): sel = np.argmin(np.abs(f - np.sqrt(edges[b] * edges[b + 1]))) == np.arange(len(f))
+    e = np.log1p(30 * resamp(np.sqrt((M[sel] ** 2).mean(axis=0))) / (np.percentile(env['mid'], 99) + 1e-9))
+    lo, hi = np.percentile(e, 8), np.percentile(e, 98)
+    spec[:, b] = np.clip((e - lo) / (hi - lo + 1e-9), 0, 1)
+spec_b64 = base64.b64encode((spec * 255).round().astype(np.uint8).tobytes()).decode()
 r = lambda a: [round(float(v), 3) for v in a]
 json.dump({'dur': round(dur, 3), 'bpm': round(float(bpm), 2), 'phase': round(float(phase), 3), 'barSlot': bar_pos, 'fps': OUT_FPS,
-           'kick': r(kicks), 'snare': r(snares), 'hat': r(hats), 'env': out}, open(dst, 'w'), separators=(',', ':'))
+           'kick': r(kicks), 'snare': r(snares), 'hat': r(hats), 'env': out, 'specN': SPEC_N, 'spec': spec_b64}, open(dst, 'w'), separators=(',', ':'))
 # section energy summary every 15 s
 for s in range(0, int(dur), 15):
     a, b = s * OUT_FPS, min(n, (s + 15) * OUT_FPS)

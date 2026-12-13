@@ -116,10 +116,45 @@ function drawScene(phase, pulse, dim) {
   const hzg = ctx.createLinearGradient(0, hz, 0, hz + depth * 0.22); hzg.addColorStop(0, rgba(col.card, 0.85)); hzg.addColorStop(1, rgba(col.card, 0)); // haze at the horizon
   ctx.fillStyle = hzg; ctx.fillRect(0, hz, W, depth * 0.22);
   ctx.restore();
+  drawEq(hz);
   ctx.strokeStyle = rgba(col.red, 0.9); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(W, hz); ctx.stroke();
   if (dim > 0) { ctx.fillStyle = rgba(col.bg, dim); ctx.fillRect(0, 0, W, H); }
 }
 addEventListener('resize', resize);
+/* ---------- equalizer: LED bars on the horizon, bass in the middle, mirrored out to the edges, with a reflection on the floor ---------- */
+const eq = { v: new Float32Array(16), pk: new Float32Array(16), on: 0 };
+function stepEq(dt, t) { // t: seconds into the track, or -1 when no music is playing (bars fall away)
+  const A = LM && LM.specA, n = (LM && LM.specN) || 16;
+  let any = 0;
+  for (let b = 0; b < 16; b++) {
+    let tgt = 0;
+    if (A && t >= 0 && b < n) { const fr = t * LM.fps, i = Math.min(A.length / n - 2, Math.floor(fr)), k = fr - i; tgt = (A[i * n + b] * (1 - k) + A[(i + 1) * n + b] * k) / 255; }
+    const v = eq.v[b]; eq.v[b] = v + (tgt - v) * Math.min(1, dt * (tgt > v ? 28 : 7)); // fast attack, slower fall
+    eq.pk[b] = Math.max(eq.v[b], eq.pk[b] - dt * 0.45); any = Math.max(any, eq.pk[b]);
+  }
+  eq.on = any;
+}
+function drawEq(hz) {
+  if (reduce.matches || eq.on < 0.01) return;
+  const n = 16, half = W / 2, bw = (half - W * 0.03) / n, gap = Math.max(2, bw * 0.24), maxH = Math.min(H * 0.2, hz * 0.42);
+  const seg = Math.max(4, Math.round(maxH / 18)), sgap = Math.max(1.5, seg * 0.3), segs = Math.floor(maxH / (seg + sgap));
+  const gr = ctx.createLinearGradient(0, hz, 0, hz - maxH); gr.addColorStop(0, col.red); gr.addColorStop(0.55, col.sun); gr.addColorStop(1, col.blue);
+  ctx.save();
+  const bars = new Path2D(), caps = new Path2D();
+  for (let b = 0; b < n; b++) {
+    const lit = Math.round(eq.v[b] * segs), py = hz - Math.min(segs, Math.round(eq.pk[b] * segs) + 1) * (seg + sgap);
+    for (const sg of [-1, 1]) {
+      const x = sg < 0 ? half - (b + 1) * bw + gap / 2 : half + b * bw + gap / 2, w = bw - gap;
+      for (let j = 0; j < lit; j++) bars.rect(x, hz - (j + 1) * (seg + sgap), w, seg);
+      if (eq.pk[b] > 0.04) caps.rect(x, py, w, Math.max(2, seg * 0.5));
+    }
+  }
+  ctx.fillStyle = gr; ctx.globalAlpha = 0.72; ctx.fill(bars);
+  ctx.fillStyle = col.ink; ctx.globalAlpha = 0.55; ctx.fill(caps);
+  ctx.beginPath(); ctx.rect(0, hz, W, H - hz); ctx.clip(); // reflection on the floor
+  ctx.translate(0, 2 * hz); ctx.scale(1, -1); ctx.fillStyle = gr; ctx.globalAlpha = 0.16; ctx.fill(bars);
+  ctx.restore();
+}
 
 /* ---------- shapes (0..100 boxes) ---------- */
 const ringPts = (n, r = 45) => Array.from({ length: n + 1 }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; });
@@ -201,7 +236,7 @@ const TRACK = '/shape-rush-anthem.mp3', LAT = 0.06; // LAT: audio output latency
 let LM = null, lmBusy = false; // light map: bpm, beat phase, kick/snare/hat onsets, 30 fps band envelopes
 function loadMap() {
   if (LM || lmBusy) return; lmBusy = true;
-  fetch('/lightmap.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.env) LM = j; }).catch(() => {}).finally(() => { lmBusy = false; });
+  fetch('/lightmap.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && j.env) { if (j.spec) try { j.specA = Uint8Array.from(atob(j.spec), (ch) => ch.charCodeAt(0)); } catch (e) {} LM = j; } }).catch(() => {}).finally(() => { lmBusy = false; });
 }
 const music = {
   el: null, on: false, held: false, mode: 'audio', t0: 0, lastCT: -1, lastWall: 0, lastT: 0, fadeTimer: 0,
@@ -260,8 +295,8 @@ const lights = {
     this.strobe = Math.max(0, this.strobe - dt * 8); this.kickE = Math.max(0, this.kickE - dt * 4); this.snareE = Math.max(0, this.snareE - dt * 5);
     for (const b of this.bolts) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; }
     this.bolts = this.bolts.filter((b) => b.life > 0);
-    if (!LM || !music.on) return;
-    const t = music.time(now); if (t < 0) return; this.tt = t;
+    if (!LM || !music.on) { stepEq(dt, -1); return; }
+    const t = music.time(now); stepEq(dt, music.held ? -1 : t); if (t < 0) return; this.tt = t;
     if (t < this.last - 1) { this.ik = this.is = this.ih = 0; this.beat = -9; } // the track looped
     this.last = t;
     const per = 60 / LM.bpm, bi = Math.floor((t - (LM.phase % per)) / per);
