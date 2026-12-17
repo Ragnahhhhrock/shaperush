@@ -83,6 +83,7 @@ body::before{content:"";position:fixed;left:46px;top:0;bottom:0;width:2px;backgr
 .sub .go{width:auto;padding:0 16px;font-size:24px;min-height:52px}
 .sub small{display:block;color:var(--soft);font-size:17px;margin-top:6px;min-height:1.2em}
 .row{display:flex;gap:10px;margin-top:10px}.row .go{font-size:24px;min-height:52px}
+.snds{display:flex;justify-content:center;gap:4px}
 .snd{background:none;border:0;color:var(--blue);font:400 18px "Patrick Hand",cursive;cursor:pointer;margin-top:10px;padding:4px 8px}
 </style><script defer src="https://sea.marcusholmes.me/s.js" data-t="gwtb574q"></script>
 </head><body>
@@ -101,7 +102,7 @@ body::before{content:"";position:fixed;left:46px;top:0;bottom:0;width:2px;backgr
 <button class="go" id="play">Play</button>
 <p class="best" id="bestM"></p>
 <div class="board" id="boardM"><h2>Top 5</h2><ol id="top5"><li class="empty">Loading scores…</li></ol></div>
-<button class="snd" id="musM" type="button">Music: on</button>
+<div class="snds"><button class="snd" id="musM" type="button">Music: on</button><button class="snd" id="sfxM" type="button">Sounds: on</button></div>
 <a class="other" href="/">Also play Shape Rush</a>
 <div data-seax data-format="card" style="display:block;width:100%;max-width:480px;height:100px;margin:14px auto 0"></div>
 <p class="badge"><a class="bimg" href="https://30products30days.com" rel="noopener"><img src="/badge.svg" width="260" height="44" alt="Part of 30 Products 30 Days"></a><br><a href="/privacy">Privacy</a></p>
@@ -117,10 +118,11 @@ body::before{content:"";position:fixed;left:46px;top:0;bottom:0;width:2px;backgr
 <a class="other" href="/">Also play Shape Rush</a>
 </div></div>
 
-<div class="ov" id="paused" hidden><div class="panel"><h1>Paused</h1><p>The card timer is stopped.</p><button class="go" id="resume">Resume</button><div class="row"><button class="go alt" id="quit">Quit to menu</button></div><button class="snd" id="musP" type="button">Music: on</button></div></div>
+<div class="ov" id="paused" hidden><div class="panel"><h1>Paused</h1><p>The card timer is stopped.</p><button class="go" id="resume">Resume</button><div class="row"><button class="go alt" id="quit">Quit to menu</button></div><div class="snds"><button class="snd" id="musP" type="button">Music: on</button><button class="snd" id="sfxP" type="button">Sounds: on</button></div></div></div>
 
 <script src="/recall/judge.js"></script>
 <script src="/recall/music.js"></script>
+<script src="/recall/sfx.js"></script>
 <script src="/recall/tutorial.js"></script>
 <script src="/recall/game.js"></script>
 <script src="https://seax.marcusholmes.me/x.js" data-member="y78eh7pe" data-format="card" async></script>

@@ -14,7 +14,8 @@ Memorise a card of 1 to 3 shapes, watch it flip blank, then draw it from memory 
 - `judge.js` holds the shape library and judge (one-to-one point matching per shape). It also runs in Node.
 - Indexable and listed in `sitemap.xml`.
 - `tutorial.js` plays the looping how-to-play animation on the home screen (static frame for reduced motion).
-- `music.js` is a procedural lo-fi loop made in Web Audio (no audio file). A shaker layer comes in while you draw. "Music: on/off" on the menu and pause panel, saved in `localStorage`.
+- `music.js` is a procedural lo-fi loop made in Web Audio (no audio file), with vinyl crackle and tape wobble. It starts on the first tap (menu included) and a shaker layer comes in while you draw.
+- `sfx.js` holds the sound effects, also made in Web Audio: card deal and flip, pencil scratch that follows drawing speed, eraser, clock ticks for the last 3 seconds, red-pen tick or cross, game over and new-best chimes. "Music" and "Sounds" toggles sit on the menu and pause panel, saved in `localStorage`. On iPhone the page asks for playback audio so the silent switch doesn't mute it (Safari 16.4+).
 - Pause (II, or Esc/P) stops the card timer and music, with Resume or Quit to menu.
 - Global Top 5 on the home screen from the same Worker and D1 database: `GET /api/recall/scores`, `POST /api/start` with `{mode:'recall'}`, then `POST /api/recall/scores`. Recall and Shape Rush tokens can't be used on each other's boards; scores are capped per passed round and by play time. Name entry appears at game over when a score makes the Top 5.
 - No analytics ID yet. Game events go through `gtag` if a Google tag is added to the page.

@@ -22,14 +22,25 @@ function setup(ctx) {
   bus = lp;
   const len = ac.sampleRate; noise = ac.createBuffer(1, len, ac.sampleRate);
   const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  // vinyl: a quiet hiss bed plus a crackle loop of random dust pops
+  const bed = ac.createBufferSource(), bf = ac.createBiquadFilter(), bg = ac.createGain();
+  bed.buffer = noise; bed.loop = true; bf.type = 'bandpass'; bf.frequency.value = 5000; bf.Q.value = .4; bg.gain.value = .012;
+  bed.connect(bf).connect(bg).connect(out); bed.start();
+  const cl = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), c = cl.getChannelData(0);
+  for (let i = 0; i < c.length; i++) if (Math.random() < .0009) { const a = (Math.random() * .7 + .3) * (Math.random() < .1 ? 1 : .35); for (let k = 0; k < 40 && i + k < c.length; k++) c[i + k] += a * Math.exp(-k / 6) * (k % 2 ? -1 : 1); }
+  const crk = ac.createBufferSource(), cf = ac.createBiquadFilter(), cg = ac.createGain();
+  crk.buffer = cl; crk.loop = true; cf.type = 'highpass'; cf.frequency.value = 1200; cg.gain.value = .09;
+  crk.connect(cf).connect(cg).connect(out); crk.start();
 }
+// tape wow: a slow wobble in pitch, in cents
+const wow = t => 9 * Math.sin(t * 2 * Math.PI * .45) + 3 * Math.sin(t * 2 * Math.PI * 1.7);
 
 function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
 
 function keys(t, notes, dur) {
   for (const n of notes) for (const det of [-4, 5]) {
     const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle'; o.frequency.value = hz(n); o.detune.value = det;
+    o.type = 'triangle'; o.frequency.value = hz(n); o.detune.setValueAtTime(det + wow(t), t); o.detune.linearRampToValueAtTime(det + wow(t + dur), t + dur);
     env(g, t, .02, .028, dur); o.connect(g).connect(bus); o.start(t); o.stop(t + dur + .1);
   }
 }
@@ -51,7 +62,7 @@ function hiss(t, vol, dur, type, freq) {
 }
 function plink(t, n) {
   const o = ac.createOscillator(), g = ac.createGain();
-  o.type = 'sine'; o.frequency.value = hz(n);
+  o.type = 'sine'; o.frequency.value = hz(n); o.detune.value = wow(t);
   env(g, t, .004, .05, .5); o.connect(g).connect(bus); o.start(t); o.stop(t + .6);
 }
 
@@ -80,8 +91,11 @@ function fade(to, sec) {
 
 window.RecallMusic = {
   get on() { return on; },
+  get running() { return running; },
   start(ctx) {
-    if (!ctx) return; setup(ctx); running = true; step = 0; tense = false;
+    if (!ctx) return; setup(ctx); tense = false;
+    if (running && timer) return; // already playing: carry on without a restart
+    running = true; step = 0;
     nextT = ac.currentTime + .08; clearInterval(timer);
     if (on) { timer = setInterval(tick, 30); fade(.55, .6); }
   },
@@ -91,6 +105,7 @@ window.RecallMusic = {
   setOn(v) {
     on = !!v; try { localStorage.setItem('shaperecall-music', on ? 'on' : 'off'); } catch (e) {}
     if (!on) { clearInterval(timer); timer = 0; fade(0, .2); }
+    else if (ac) { running = false; this.start(ac); }
   },
   setTense(v) { tense = !!v; },
 };

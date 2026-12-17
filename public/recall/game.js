@@ -18,14 +18,24 @@ const TILT = -0.0262; // the card rests 1.5 degrees off square, like a card drop
 
 /* audio + haptics */
 let ac = null;
-function beep(f, d = .08, type = 'triangle', v = .12) { if (!ac) return; try { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} }
+const Sfx = window.RecallSfx;
+// one AudioContext, made on the first tap (browsers need a gesture). Music starts then, on the menu too.
+function audio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iPhone: play even with the silent switch on
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; } }
+  if (ac.state === 'suspended') ac.resume();
+  Sfx && Sfx.init(ac);
+  if (Music && Music.on && !paused) Music.start(ac);
+}
+addEventListener('pointerdown', audio, { capture: true }); addEventListener('keydown', audio, { capture: true });
+const sfx = (name, ...a) => { if (Sfx) Sfx[name](...a); };
 const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
 /* state */
 const FLIP = reduce ? .01 : .45;
 let st = 'menu', paused = false, ph = 0;
 let round = 1, lives = 3, score = 0, combo = 0, passed = 0, accSum = 0, played = 0;
-let card = null, ink = [], drawing = null, res = null, memT = 3, drawT = 8, fx = [];
+let card = null, ink = [], drawing = null, res = null, memT = 3, drawT = 8, fx = [], lastTick = 99, penAt = null;
 let best = 0, myName = ''; try { best = +localStorage.getItem('shaperecall-best') || 0; myName = localStorage.getItem('shaperecall-name') || ''; } catch (e) {}
 let token = null, top = null, lastRun = null;
 const Music = window.RecallMusic, Tut = window.RecallTutorial;
@@ -62,8 +72,7 @@ function setUI() {
 function start() {
   round = 1; lives = 3; score = 0; combo = 0; passed = 0; accSum = 0; played = 0; fx = [];
   $('menu').hidden = $('over').hidden = $('paused').hidden = true; paused = false; $('hud').hidden = false; Tut && Tut.stop();
-  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } else if (ac.state === 'suspended') ac.resume();
-  Music && Music.start(ac);
+  audio();
   token = null;
   fetch('/api/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'recall' }) })
     .then(r => (r.ok ? r.json() : null)).then(j => { if (j && j.token) token = j.token; }).catch(() => {});
@@ -77,13 +86,13 @@ function startRound() {
   card = buildCard(keys, Math.random() * 2 | 0);
   card.rough = card.parts.map(pt => pt.strokes.map(wobble));
   memT = memTime(n, round); drawT = drawTime(n, round);
-  ink = []; drawing = null; res = null; st = 'show'; ph = 0; hud(); setUI();
+  ink = []; drawing = null; res = null; st = 'show'; ph = 0; lastTick = 99; hud(); setUI(); sfx('deal');
   ev('round_start', { game: 'recall', round, shapes: n });
 }
 
 function finishDraw() {
   if (st !== 'draw') return;
-  drawing = null; Music && Music.setTense(false);
+  drawing = null; sfx('pencilUp'); Music && Music.setTense(false);
   const left = Math.max(0, drawT - ph);
   res = judge(ink.filter(s => s.length > 1), card);
   played++; accSum += res.acc;
@@ -91,11 +100,12 @@ function finishDraw() {
   if (res.pass) {
     combo++; passed++;
     pts = Math.round((50 + res.acc * 1.5 + left * 6) * (1 + Math.min(combo - 1, 10) * .1)); score += pts;
-    beep(520 + Math.min(combo, 8) * 50, .12); setTimeout(() => beep(780, .12), 90); buzz(15);
-  } else { combo = 0; lives--; beep(130, .3, 'sawtooth', .1); buzz(120); }
+    buzz(15);
+  } else { combo = 0; lives--; buzz(120); }
+  const ok = res.pass; setTimeout(() => { if (ok) sfx('pass', combo); else { sfx('fail'); sfx('lifeLost'); } }, FLIP * 1000);
   res.pts = pts;
   ev('round_end', { game: 'recall', round, shapes: card.keys.length, pass: res.pass ? 1 : 0, accuracy: res.acc, points: pts });
-  st = 'reveal'; ph = 0; hud(); setUI(); beep(300, .06);
+  st = 'reveal'; ph = 0; hud(); setUI(); sfx('flip');
 }
 
 function verdictWord(r) {
@@ -118,14 +128,14 @@ function next() {
   round++; startRound();
 }
 function gameOver() {
-  st = 'over'; setUI(); Music && Music.stop(); $('hud').hidden = true;
+  st = 'over'; setUI(); Music && Music.setTense(false); $('hud').hidden = true;
   lastRun = { score, rounds: round, passed, token };
   const avg = played ? Math.round(accSum / played) : 0;
   const isBest = score > best && score > 0;
   if (isBest) { best = score; try { localStorage.setItem('shaperecall-best', best); } catch (e) {} }
   $('fs').textContent = score; $('fp').textContent = passed; $('fa').textContent = avg + '%';
   $('bestO').textContent = isBest ? 'New best score!' : `Best: ${best}`;
-  $('over').hidden = false; beep(160, .4, 'sawtooth', .1);
+  $('over').hidden = false; sfx('over', isBest);
   offerSubmit();
   ev('game_over', { game: 'recall', score, rounds: round, passed, avg_accuracy: avg, new_best: isBest ? 1 : 0 });
 }
@@ -135,14 +145,17 @@ cv.addEventListener('pointerdown', e => {
   if (st !== 'draw' || paused) return;
   const [rx, ry, g] = untilt(e); if (Math.abs(rx) > g.C / 2 || Math.abs(ry) > g.C / 2) return;
   e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = [toT(e)]; ink.push(drawing); setUI();
+  penAt = { p: drawing[0], t: performance.now() }; sfx('pencilDown');
 });
 cv.addEventListener('pointermove', e => {
   if (!drawing || paused) return;
   for (const p of (e.getCoalescedEvents ? e.getCoalescedEvents() : [e])) if (drawing.length < 3000) drawing.push(toT(p));
+  const q = drawing[drawing.length - 1], t = performance.now();
+  if (penAt && t > penAt.t + 8) { sfx('pencilMove', Math.hypot(q[0] - penAt.p[0], q[1] - penAt.p[1]) / 100 / ((t - penAt.t) / 1000)); penAt = { p: q, t }; }
 });
-const up = () => { if (!drawing) return; drawing = null; setUI(); };
+const up = () => { if (!drawing) return; drawing = null; sfx('pencilUp'); setUI(); };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-$('clear').onclick = () => { if (st !== 'draw') return; ink = []; drawing = null; setUI(); };
+$('clear').onclick = () => { if (st !== 'draw') return; ink = []; drawing = null; sfx('erase'); setUI(); };
 $('done').onclick = finishDraw;
 $('next').onclick = next;
 addEventListener('keydown', e => { if (e.key !== 'Enter' || paused || e.target.tagName === 'INPUT') return; if (st === 'draw' && ink.some(s => s.length > 1)) finishDraw(); else if (st === 'result') next(); });
@@ -154,9 +167,10 @@ function update(dt) {
   for (const f of fx) { f.life -= dt; f.y -= 30 * dt; } fx = fx.filter(f => f.life > 0);
   if (paused) return;
   ph += dt;
-  if (st === 'show' && ph >= memT) { st = 'flip'; ph = 0; beep(330, .06); }
+  if (st === 'show' && ph >= memT) { st = 'flip'; ph = 0; sfx('flip'); }
   else if (st === 'flip' && ph >= FLIP) { st = 'draw'; ph = 0; setUI(); Music && Music.setTense(true); }
   else if (st === 'draw' && ph >= drawT) finishDraw();
+  if (st === 'draw') { const left = Math.ceil(drawT - ph); if (left <= 3 && left < lastTick) { lastTick = left; sfx('tick', left === 1); } }
   else if (st === 'reveal' && ph >= FLIP) { st = 'result'; ph = 0; showVerdict(); }
 }
 
@@ -234,13 +248,15 @@ function render() {
 requestAnimationFrame(frame);
 
 /* pause + buttons */
-const pause = () => { if (!['show', 'flip', 'draw', 'reveal', 'result'].includes(st) || paused) return; paused = true; drawing = null; Music && Music.pause(); $('paused').hidden = false; $('resume').focus({ preventScroll: true }); ev('game_pause', { game: 'recall', round }); };
+const pause = () => { if (!['show', 'flip', 'draw', 'reveal', 'result'].includes(st) || paused) return; paused = true; drawing = null; sfx('pencilUp'); Music && Music.pause(); $('paused').hidden = false; $('resume').focus({ preventScroll: true }); ev('game_pause', { game: 'recall', round }); };
 $('pause').onclick = pause;
 $('resume').onclick = () => { paused = false; $('paused').hidden = true; last = performance.now(); Music && Music.resume(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.key === 'Escape' || e.key === 'p') { if (paused) $('resume').click(); else pause(); } });
 function goMenu() {
-  st = 'menu'; paused = false; card = null; ink = []; drawing = null; res = null; Music && Music.stop();
+  const wasPaused = paused;
+  st = 'menu'; paused = false; card = null; ink = []; drawing = null; res = null; sfx('pencilUp');
+  if (Music) { Music.setTense(false); if (wasPaused) Music.resume(); }
   for (const id of ['over', 'paused', 'hud']) $(id).hidden = true; setUI();
   $('menu').hidden = false; $('bestM').textContent = best ? `Your best: ${best}` : '';
   Tut && Tut.play(); loadTop();
@@ -249,13 +265,22 @@ $('quit').onclick = () => { ev('game_quit', { game: 'recall', round, score }); g
 $('menuO').onclick = goMenu;
 $('play').onclick = start; $('again').onclick = start;
 
-/* music toggle, on the menu and in the pause panel */
-function syncMusic() { for (const id of ['musM', 'musP']) $(id).textContent = `Music: ${Music && Music.on ? 'on' : 'off'}`; }
+/* music and sound toggles, on the menu and in the pause panel */
+function syncMusic() {
+  for (const id of ['musM', 'musP']) $(id).textContent = `Music: ${Music && Music.on ? 'on' : 'off'}`;
+  for (const id of ['sfxM', 'sfxP']) $(id).textContent = `Sounds: ${Sfx && Sfx.on ? 'on' : 'off'}`;
+}
 for (const id of ['musM', 'musP']) $(id).onclick = () => {
-  if (!Music) return; Music.setOn(!Music.on); syncMusic();
-  if (Music.on && st !== 'menu' && st !== 'over') { Music.start(ac); if (paused) Music.pause(); }
+  if (!Music) return; audio(); Music.setOn(!Music.on); syncMusic();
+  if (Music.on && paused) Music.pause();
   ev('music_toggle', { game: 'recall', on: Music.on ? 1 : 0 });
 };
+for (const id of ['sfxM', 'sfxP']) $(id).onclick = () => {
+  if (!Sfx) return; audio(); Sfx.setOn(!Sfx.on); syncMusic(); sfx('tap');
+  ev('sfx_toggle', { game: 'recall', on: Sfx.on ? 1 : 0 });
+};
+// a soft click on every button
+document.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#sfxM,#sfxP,#done,#clear')) sfx('tap'); });
 syncMusic();
 
 /* Top 5 board (Cloudflare Worker + D1, see src/worker.js) */
@@ -286,7 +311,7 @@ $('subf').onsubmit = async e => {
     const r = await fetch('/api/recall/scores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: lastRun.token, name, score: lastRun.score, rounds: lastRun.rounds, passed: lastRun.passed }) });
     const j = await r.json();
     if (!r.ok) { $('subm').textContent = j.error || 'Score not saved.'; $('subbtn').disabled = r.status === 409; return; }
-    myName = j.name; try { localStorage.setItem('shaperecall-name', myName); } catch (e2) {}
+    sfx('saved'); myName = j.name; try { localStorage.setItem('shaperecall-name', myName); } catch (e2) {}
     top = j.scores; mineHi = { name: j.name, score: lastRun.score };
     $('subp').textContent = j.rank <= 5 ? `Saved! You're #${j.rank}.` : `Saved as #${j.rank}.`;
     $('subf').hidden = true; $('subm').textContent = 'Tap Menu to see the Top 5.';
